@@ -31,6 +31,7 @@
     "memory:sync": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/memory-sync.mts",
     "ruc:fichas": "node --env-file-if-exists=.env.local --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/local/ruc-fichas.mts",
     "padron:repair": "node --env-file-if-exists=.env.local --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/repair-padron-agents.mts",
+    "apps:token": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/apps-token.mts",
     "ssco:db": "node --env-file-if-exists=.env.local --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/load-ssco-db.mts",
     "dev": "node --disable-warning=DEP0108 node_modules/next/dist/bin/next dev",
     "build": "next build",

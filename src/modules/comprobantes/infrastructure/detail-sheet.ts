@@ -53,6 +53,8 @@ const COLUMNS: [header: string, field: Field, kind: Kind][] = [
     ['HTML constancia de detracción', 'detraccionHtml', 'text'],
     ['Detracción: constancia', 'detraccionConstanciaEstado', 'text'],
     ['Placa', 'placa', 'text'],
+    ['RUC cliente', 'clienteRuc', 'text'],
+    ['Cliente', 'clienteNombre', 'text'],
 ];
 
 const isBlank = (v: unknown) => v == null || String(v).trim() === '';

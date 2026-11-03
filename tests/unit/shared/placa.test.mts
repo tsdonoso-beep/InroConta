@@ -2,7 +2,7 @@
 // (src/glosa.py) over a text, and where the XML carries it (property 7000, notes, descriptions).
 import { describe, expect, it } from 'vitest';
 import { leerComprobanteXml } from '../../../src/shared/lib/sunat/cpe-xml.ts';
-import { claveDePlaca, esCombustible, placaDe, placasEnTexto } from '../../../src/shared/lib/sunat/placa.ts';
+import { claveDePlaca, esCombustible, placaDe, placasDeLinea, placasEnTexto } from '../../../src/shared/lib/sunat/placa.ts';
 
 describe('placasEnTexto', () => {
     it('reads the plate next to the word PLACA, with or without the dash, and the O read for a 0', () => {
@@ -21,6 +21,22 @@ describe('placasEnTexto', () => {
     });
     it('makes a search key without the dash', () => {
         expect(claveDePlaca(' abc-123 ')).toBe('ABC123');
+    });
+});
+
+describe('placasDeLinea (04/11/2026: product codes are not plates)', () => {
+    it('takes the ABC-123 form only on a fuel or toll line; «PLACA» anywhere', () => {
+        expect([
+            placasDeLinea('TUBO PVC-110 X 3 M'),
+            placasDeLinea('KIT-250 DE CIENCIAS'),
+            placasDeLinea('USB-300 32GB'),
+            placasDeLinea('DIESEL B5 S50 BZA-857'),
+            placasDeLinea('PEAJE CHILCA ABC-123'),
+            placasDeLinea('SERVICIO DE TRASLADO PLACA: D4E-567'),
+        ]).toEqual([[], [], [], ['BZA857'], ['ABC123'], ['D4E567']]);
+    });
+    it('reads no plate off an invoice of products whose codes look like one', () => {
+        expect(placaDe({ propiedades: [], notas: ['OC 0200-2026 · LOTE ABC-123'], descripciones: ['TUBO PVC-110', 'CODO PVC-090'] })).toBe('');
     });
 });
 

@@ -68,7 +68,9 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                 <div className="text-[13px] text-ink-2 max-lg:hidden">{d.issuedOn || monthLabel(d.period)}</div>
                 <div>
                     <div className="font-bold tabular-nums">{d.number}</div>
-                    <div className={SUB}>{d.kind === 'U' ? KIND_NAME.U : `${KIND_NAME[d.kind]} · ${d.origin === 'venta' ? 'emitida' : 'recibida'}`}</div>
+                    <div className={SUB}>
+                        {d.kind === 'U' ? KIND_NAME.U : `${d.typeName || KIND_NAME[d.kind]} · ${d.origin === 'venta' ? 'emitida' : 'recibida'}`}
+                    </div>
                     {(d.plate || d.fuel) && (
                         <div className="mt-1 flex flex-wrap gap-1">
                             {d.plate ? (
@@ -97,7 +99,14 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                     </div>
                 </div>
                 <div className={`text-right font-bold whitespace-nowrap tabular-nums ${d.total < 0 ? 'text-danger' : ''}`}>{money(d.total, d.currency)}</div>
-                <div className="max-lg:hidden">{d.oc ? <Chip tone="info">OC {d.oc}</Chip> : <span className="text-xs text-ink-3">sin OC</span>}</div>
+                {/* The OC is a purchase's: a sale or a DUA never says «sin OC». */}
+                <div className="max-lg:hidden">
+                    {d.oc ? (
+                        <Chip tone="info">OC {d.oc}</Chip>
+                    ) : d.origin === 'compra' && d.kind !== 'U' ? (
+                        <span className="text-xs text-ink-3">sin OC</span>
+                    ) : null}
+                </div>
                 <Files d={d} />
             </div>
             {open && <InvoiceDetail d={d} idx={idx} />}

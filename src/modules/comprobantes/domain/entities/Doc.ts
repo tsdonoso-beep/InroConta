@@ -16,8 +16,13 @@ export interface DetractionProof {
 export interface Doc {
     period: string;
     origin: Origin;
+    /** The other party: the supplier of a purchase, the customer of a sale. */
     ruc: string;
     name: string;
+    /** Who issued it (INROPRIN on a sale): the key of its lines. */
+    issuerRuc: string;
+    /** Its SUNAT type in words: «Factura», «Recibo de servicios públicos», «DUA de importación»… */
+    typeName: string;
     kind: DocKind;
     currency: string;
     /** In its own currency; a credit note is negative (it subtracts). */
@@ -64,7 +69,7 @@ export interface DocsSnapshot {
 export function kindOf(typeName: string): DocKind {
     // The SIRE's type 50: a customs declaration of an import, not an invoice. Its «supplier» is the
     // foreign exporter (an ID that is not a RUC) and its series is the customs office (118 = Callao).
-    if (/^(50|DUA)$/i.test(typeName.trim()) || /aduan/i.test(typeName)) return 'U';
+    if (/^(50|52|DUA)$/i.test(typeName.trim()) || /aduan/i.test(typeName)) return 'U';
     if (/cr[eé]dito/i.test(typeName)) return 'C';
     if (/d[eé]bito/i.test(typeName)) return 'D';
     if (/boleta/i.test(typeName)) return 'B';

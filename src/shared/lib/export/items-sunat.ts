@@ -93,6 +93,9 @@ export interface FilaDetalleCpe {
     retencionEstado?: string | null;
     /** La placa del vehículo (combustible, peajes): la del XML o la de las descripciones; varias con « / » (migración v2 015). */
     placa?: string | null;
+    /** A quién se le emitió (el cliente, en una venta): «proveedor» es siempre quien emite. */
+    clienteRuc?: string | null;
+    clienteNombre?: string | null;
 }
 
 // El orden importa: lo que se busca primero —de qué comprobante es, qué se
@@ -161,6 +164,8 @@ export const CABECERAS_ITEMS = [
     'XML comprobante de retención',
     'Retención: estado',
     'Placa',
+    'RUC cliente',
+    'Cliente',
 ];
 
 export const TIPOS_ITEMS: TipoColumna[] = [
@@ -225,6 +230,8 @@ export const TIPOS_ITEMS: TipoColumna[] = [
     'texto', // XML comprobante de retención
     'texto', // Retención: estado
     'texto', // Placa
+    'texto', // RUC cliente
+    'texto', // Cliente
 ];
 
 // Vacío cuando no hay dato, no un cero: distinguir un importe ausente de uno
@@ -302,6 +309,8 @@ export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
             f.retencionXml ?? '',
             f.retencionEstado ?? '',
             f.placa ?? '',
+            f.clienteRuc ?? '',
+            f.clienteNombre ?? '',
         ]),
     ];
 }

@@ -56,6 +56,8 @@ export function encodeDocs(s: DocsSnapshot): WireDocs {
             code(d.plate),
             d.fuel ? 1 : 0,
             code(d.fuelItem),
+            code(d.issuerRuc),
+            code(d.typeName),
         ];
     });
     return { v: 1, lines: s.lines, readAt: s.readAt, dict, rows };
@@ -78,7 +80,9 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
         }
         const plate = t(r[i++] ?? null);
         const fuel = r[i++] === 1;
-        const fuelItem = t(r[i] ?? null);
+        const fuelItem = t(r[i++] ?? null);
+        const issuerRuc = t(r[i++] ?? null) || text.ruc;
+        const typeName = t(r[i] ?? null);
         return {
             ...text,
             origin: text.origin as Origin,
@@ -95,6 +99,8 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
             plate,
             fuel,
             fuelItem,
+            issuerRuc,
+            typeName,
         } satisfies Doc;
     });
     return { docs, lines: w.lines, readAt: w.readAt };

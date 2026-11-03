@@ -42,6 +42,8 @@ const doc = (d: Partial<Doc>): Doc => ({
     plate: '',
     fuel: false,
     fuelItem: '',
+    issuerRuc: '',
+    typeName: '',
     ...d,
 });
 

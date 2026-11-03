@@ -19,6 +19,9 @@ const ch = (p: Partial<KardexChange>): KardexChange => ({
     project: 'PRONIED',
     responsible: 'JOSÉ',
     at: '2026-10-27T15:00:00.000Z',
+    operation: '',
+    inQty: null,
+    outQty: null,
     ...p,
 });
 

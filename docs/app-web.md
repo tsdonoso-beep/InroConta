@@ -164,13 +164,34 @@ on conflict (correo) do update set activo = true, rol = excluded.rol returning *
 
 En `.env.local` para la laptop, y en Vercel → Settings → Environment Variables:
 
-| Variable                                   | Para qué                                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------------- |
-| `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`   | La base v2 (docs/database/v2/), con la llave secreta: solo el servidor la usa           |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | El cliente OAuth del login (abajo)                                                      |
-| `NEXTAUTH_SECRET`                          | Firma la sesión: `openssl rand -base64 32`                                              |
-| `NEXTAUTH_URL`                             | La URL pública de la app (en local, `http://localhost:3000`)                            |
-| `DEV_USER_EMAIL`                           | Solo en la laptop (`dev` o `start`, nunca en Vercel): entra como ese usuario sin Google |
+| Variable                                   | Para qué                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`   | La base v2 (docs/database/v2/), con la llave secreta: solo el servidor la usa                   |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | El cliente OAuth del login (abajo)                                                              |
+| `NEXTAUTH_SECRET`                          | Firma la sesión: `openssl rand -base64 32`                                                      |
+| `NEXTAUTH_URL`                             | La URL pública de la app (en local, `http://localhost:3000`)                                    |
+| `DEV_USER_EMAIL`                           | Solo en la laptop (`dev` o `start`, nunca en Vercel): entra como ese usuario sin Google         |
+| `APPS_DATOS_TOKENS`                        | Los tokens de las apps de escritorio para `/api/apps/<codigo>/datos/…` (abajo), solo su SHA-256 |
+
+## Los datos de las apps de escritorio (Carga CONCAR)
+
+Carga CONCAR leía la base vieja con el usuario robot; desde el 23/10/2026 los robots escriben solo en la
+v2, que solo acepta la llave secreta, y esa llave no puede ir a las PC de Contabilidad (abre toda la
+base, viáticos y bancos incluidos). Por eso la app lee por aquí, con un token propio:
+
+```
+GET /api/apps/carga-concar/datos/<padron|ssco|sire>?pagina=0
+Authorization: Bearer <token>
+→ {conjunto, pagina, filas, siguiente, leido_en}   (pedir ?pagina=<siguiente> hasta que sea null)
+```
+
+`sire` trae cada comprobante recibido con su última línea del Registro de Compras y **las OC y centros de
+costo** a los que lo unieron los robots. Nada más sale por aquí (`src/modules/apps/domain/entities/AppData.ts`).
+
+Dar un token: `pnpm apps:token carga-concar` imprime el token (va al `.env` de cada PC como
+`INROCONTA_TOKEN`, junto con `INROCONTA_URL`) y la entrada `carga-concar=<sha256>` que se agrega a
+`APPS_DATOS_TOKENS` en Vercel (varias separadas por coma: así se cambia uno sin cortar a los demás).
+Quitar la entrada y volver a desplegar lo revoca.
 
 ## El cliente OAuth de Google (una vez)
 

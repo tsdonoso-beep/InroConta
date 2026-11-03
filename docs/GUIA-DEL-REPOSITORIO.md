@@ -281,6 +281,15 @@ que es la evidencia para diagnosticar cuando algo falla.
   `cambio` (entidad `kardex`), marcado si su mes ya había cerrado. La pantalla
   **Kardex** de la app lo muestra (pedido de Contabilidad para el cuadre de
   José). Si la pestaña no está, el resto de las fuentes se carga igual.
+- **Comparar contra la última descarga (desde el 03/11/2026):** en la pantalla
+  Kardex, «¿Qué cambió desde mi última descarga?» tiene dos modos: **desde una
+  fecha** (los cambios que anotó el robot desde ese momento, netos por
+  movimiento) y **con mi Excel** (el KARDEX_INROPRIN_….xlsx que descarga
+  Contabilidad, leído en el navegador por el nombre de sus cabeceras y
+  comparado contra el kardex del robot, `/api/kardex/movimientos`). Los dos
+  dan la misma analítica (por mes, producto, responsable y operación) y se
+  descargan en Excel. Debajo, **Registro tardío**: filas registradas en un mes
+  posterior al de su operación. Lógica en `src/modules/kardex/domain/policies/`.
 
 #### SUNAT detracciones — `sunat-detracciones.yml` → `scripts/local/detracciones/detracciones.mts`
 

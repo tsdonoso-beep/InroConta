@@ -5,7 +5,7 @@
 import { useMemo } from 'react';
 import type { DocumentLines, ProductList } from '../../../modules/comprobantes/application/views.ts';
 import type { Detractions } from '../../../modules/detracciones/application/views.ts';
-import type { KardexRead } from '../../../modules/kardex/application/views.ts';
+import type { KardexRead, WireKardex } from '../../../modules/kardex/application/views.ts';
 import type { Retentions } from '../../../modules/retenciones/application/views.ts';
 import type { ChangesRead, FolderDetail, FoldersRead, NoOcRead } from '../../../modules/legajo/application/views.ts';
 import type { RucLists, SscoEntry, SunatFicha, TaxpayerCard } from '../../../modules/ruc/application/views.ts';
@@ -17,6 +17,8 @@ export const changesStore = resource<ChangesRead>('/api/legajo/cambios');
 export const detractionsStore = resource<Detractions>('/api/detracciones');
 export const retentionsStore = resource<Retentions>('/api/retenciones');
 export const kardexStore = resource<KardexRead>('/api/kardex');
+/** The whole kardex (~22 000 rows, compact): the Excel comparison and the late registrations. */
+export const kardexRowsStore = resource<WireKardex>('/api/kardex/movimientos');
 export const rucStore = resource<RucLists>('/api/ruc');
 export const productsStore = resource<ProductList & { readAt: string }>('/api/comprobantes/productos');
 

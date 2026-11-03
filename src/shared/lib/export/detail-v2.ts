@@ -4,7 +4,7 @@
 // or it is a DUA) comes out as ONE line without item. Before, it had no line and never showed
 // (tests/data/facturas.test.mts, 19/10/2026).
 import { costCentreSource, documentsText } from '../drive/folder-texts.ts';
-import { placasEnTexto } from '../sunat/placa.ts';
+import { placasDeLinea } from '../sunat/placa.ts';
 import { detractionIssue } from './detraction-codes.ts';
 import type { DetailSource, Row } from './detail-v2-read.ts';
 import type { FilaDetalleCpe } from './items-sunat.ts';
@@ -201,7 +201,7 @@ export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
         const proof = proofColumns(proofs.get(id) ?? [], detraction, rate);
         const lines = items.get(id) ?? [{ linea: null }];
         // The XML's own (015), and for the XML read before it, what the descriptions say.
-        const plates = [...new Set([...String(d.placa ?? '').split(' / '), ...placasEnTexto(...lines.map((i) => s(i.descripcion)))].filter(Boolean))];
+        const plates = [...new Set([...String(d.placa ?? '').split(' / '), ...lines.flatMap((i) => placasDeLinea(s(i.descripcion)))].filter(Boolean))];
         const head = {
             periodo: s(d.periodo),
             origen: s(d.origen),
@@ -226,6 +226,8 @@ export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
             detraccionCuentaBanco: s(d.detraccion_cuenta),
             detraccionCodigoBienServicio: s(d.detraccion_codigo),
             placa: plates.join(' / ') || null,
+            clienteRuc: s(d.receptor_ruc),
+            clienteNombre: s((d.receptor as Row | null)?.razon_social),
             ...concarColumns(concar.get(id) ?? []),
             ...oc,
             baseGravada: tax.baseGravada,

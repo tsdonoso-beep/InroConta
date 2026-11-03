@@ -93,6 +93,9 @@ export interface FilaDetalleCpe {
     retencionEstado?: string | null;
     /** La placa del vehículo (combustible, peajes): la del XML o la de las descripciones; varias con « / » (migración v2 015). */
     placa?: string | null;
+    /** A quién se le emitió (el cliente, en una venta): «proveedor» es siempre quien emite. */
+    clienteRuc?: string | null;
+    clienteNombre?: string | null;
     /** Dónde está en CONCAR: «11-080001 (ago 2026)», varias con « / »; null si aún no está (migración v2 017). Sin columna en la hoja. */
     concar?: string | null;
     /** |total en CONCAR| menos |total del comprobante|; null si no se puede comparar. */
@@ -165,6 +168,8 @@ export const CABECERAS_ITEMS = [
     'XML comprobante de retención',
     'Retención: estado',
     'Placa',
+    'RUC cliente',
+    'Cliente',
 ];
 
 export const TIPOS_ITEMS: TipoColumna[] = [
@@ -229,6 +234,8 @@ export const TIPOS_ITEMS: TipoColumna[] = [
     'texto', // XML comprobante de retención
     'texto', // Retención: estado
     'texto', // Placa
+    'texto', // RUC cliente
+    'texto', // Cliente
 ];
 
 // Vacío cuando no hay dato, no un cero: distinguir un importe ausente de uno
@@ -306,6 +313,8 @@ export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
             f.retencionXml ?? '',
             f.retencionEstado ?? '',
             f.placa ?? '',
+            f.clienteRuc ?? '',
+            f.clienteNombre ?? '',
         ]),
     ];
 }

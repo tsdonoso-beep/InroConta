@@ -1,8 +1,8 @@
 // A comprobante (invoice, receipt, note) as the app shows it: one per document, not per item.
 
 export type Origin = 'compra' | 'venta' | 'otro';
-/** F factura · B boleta · C nota de crédito · D nota de débito · O otro. */
-export type DocKind = 'F' | 'B' | 'C' | 'D' | 'O';
+/** F factura · B boleta · C nota de crédito · D nota de débito · U DUA (importación, tipo 50) · O otro. */
+export type DocKind = 'F' | 'B' | 'C' | 'D' | 'U' | 'O';
 
 export interface DetractionProof {
     constancia: string;
@@ -16,8 +16,13 @@ export interface DetractionProof {
 export interface Doc {
     period: string;
     origin: Origin;
+    /** The other party: the supplier of a purchase, the customer of a sale. */
     ruc: string;
     name: string;
+    /** Who issued it (INROPRIN on a sale): the key of its lines. */
+    issuerRuc: string;
+    /** Its SUNAT type in words: «Factura», «Recibo de servicios públicos», «DUA de importación»… */
+    typeName: string;
     kind: DocKind;
     currency: string;
     /** In its own currency; a credit note is negative (it subtracts). */
@@ -46,8 +51,10 @@ export interface Doc {
     detractionProof: DetractionProof | null;
     /** The vehicle plate(s) the invoice names, without the dash («ABC123 / D4E567»); '' when none. */
     plate: string;
-    /** Some item is fuel (gallons, diesel, gasohol…): without a plate it does not support the expense. */
+    /** A purchase with a fuel item (diesel, gasohol…): without a plate it does not support the expense. */
     fuel: boolean;
+    /** That item's description, to show why it counts as fuel; '' when not fuel. */
+    fuelItem: string;
     /** Where it is in CONCAR («11-080001 (ago 2026)»); '' when it is not there yet (or it is a sale). */
     concar: string;
     /** |CONCAR total| minus |SUNAT total|, same currency; null when it can't be compared. */
@@ -64,6 +71,9 @@ export interface DocsSnapshot {
 }
 
 export function kindOf(typeName: string): DocKind {
+    // The SIRE's type 50: a customs declaration of an import, not an invoice. Its «supplier» is the
+    // foreign exporter (an ID that is not a RUC) and its series is the customs office (118 = Callao).
+    if (/^(50|52|DUA)$/i.test(typeName.trim()) || /aduan/i.test(typeName)) return 'U';
     if (/cr[eé]dito/i.test(typeName)) return 'C';
     if (/d[eé]bito/i.test(typeName)) return 'D';
     if (/boleta/i.test(typeName)) return 'B';

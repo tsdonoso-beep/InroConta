@@ -55,6 +55,9 @@ export function encodeDocs(s: DocsSnapshot): WireDocs {
             // Last, so a row of the version before still reads (without plate, not fuel).
             code(d.plate),
             d.fuel ? 1 : 0,
+            code(d.fuelItem),
+            code(d.issuerRuc),
+            code(d.typeName),
             code(d.concar),
             d.concarDiff,
         ];
@@ -79,6 +82,9 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
         }
         const plate = t(r[i++] ?? null);
         const fuel = r[i++] === 1;
+        const fuelItem = t(r[i++] ?? null);
+        const issuerRuc = t(r[i++] ?? null) || text.ruc;
+        const typeName = t(r[i++] ?? null);
         const concar = t(r[i++] ?? null);
         const concarDiff = r[i] ?? null;
         return {
@@ -96,6 +102,9 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
             detractionProof,
             plate,
             fuel,
+            fuelItem,
+            issuerRuc,
+            typeName,
             concar,
             concarDiff,
         } satisfies Doc;

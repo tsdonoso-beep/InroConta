@@ -5,7 +5,7 @@ import { T } from '../../../shared/ui/bits.tsx';
 import { driveFile, money } from '../../../shared/ui/format.ts';
 import { ConcarMark } from '../_comprobantes/concar-mark.tsx';
 
-export const KIND_NAMES = { F: 'Factura', B: 'Boleta', C: 'Nota de crédito', D: 'Nota de débito', O: 'Otro' } as const;
+export const KIND_NAMES = { F: 'Factura', B: 'Boleta', C: 'Nota de crédito', D: 'Nota de débito', U: 'DUA (importación)', O: 'Otro' } as const;
 
 export function DocsTable({ docs, withProvider }: { docs: Doc[]; withProvider: boolean }) {
     return (

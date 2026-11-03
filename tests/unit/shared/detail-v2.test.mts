@@ -169,3 +169,21 @@ describe('detractionIssue', () => {
         expect(detractionIssue(4, '035')).toBe('Se aplicó 4% y el código 035 (Bienes exonerados del IGV) lleva 1.5%');
     });
 });
+
+describe('detailLinesFromV2: the customer of a sale', () => {
+    it('carries who the document was issued to, so a sale shows its customer and not INROPRIN', () => {
+        const [line] = detailLinesFromV2(
+            source({
+                docs: [
+                    doc('9', {
+                        origen: 'EMITIDO',
+                        emisor_ruc: '20512201611',
+                        receptor_ruc: '20131370998',
+                        receptor: { razon_social: 'MINISTERIO DE EDUCACION' },
+                    }),
+                ],
+            }),
+        );
+        expect([line.proveedorRuc, line.clienteRuc, line.clienteNombre]).toEqual(['20512201611', '20131370998', 'MINISTERIO DE EDUCACION']);
+    });
+});

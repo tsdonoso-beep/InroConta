@@ -25,11 +25,50 @@ const keyOf = (f: FilaDetalleCpe) =>
         ORIGIN[f.origen ?? ''] ?? 'otro',
     ].join('|');
 
+/**
+ * What a document is, in words, by its SUNAT type (catálogo 01): «Factura», «Recibo de servicios
+ * públicos»… so nothing reads as a bare «Comprobante» or a code. The sheet keeps the code.
+ */
+const TYPE_NAMES: Record<string, string> = {
+    '01': 'Factura',
+    '02': 'Recibo por honorarios',
+    '03': 'Boleta',
+    '05': 'Boleto aéreo',
+    '06': 'Carta de porte aéreo',
+    '07': 'Nota de crédito',
+    '08': 'Nota de débito',
+    '10': 'Recibo de arrendamiento',
+    '11': 'Póliza de bolsa',
+    '12': 'Ticket',
+    '13': 'Documento de banco o seguro',
+    '14': 'Recibo de servicios públicos',
+    '15': 'Boleto de transporte',
+    '16': 'Boleto de viaje',
+    '18': 'Documento de AFP',
+    '23': 'Póliza de adjudicación',
+    '37': 'Documento de operador',
+    '46': 'Formulario de SUNAT',
+    '50': 'DUA de importación',
+    '52': 'Despacho simplificado de importación',
+    '87': 'Nota de crédito especial',
+    '88': 'Nota de débito especial',
+    '91': 'Comprobante de no domiciliado',
+    '97': 'Nota de crédito de no domiciliado',
+    '98': 'Nota de débito de no domiciliado',
+};
+
+export function typeLabel(code: string, kind: Doc['kind']): string {
+    const c = code.padStart(2, '0');
+    return TYPE_NAMES[c] ?? (kind === 'O' ? `Comprobante (tipo ${code || '?'})` : '');
+}
+
 export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
     const seen = new Set<string>();
     const docs: Doc[] = [];
-    // A document is fuel if any of its lines is, not only the first one.
-    const fuel = new Set(rows.filter((f) => esCombustible(f.descripcion, f.unidad)).map(keyOf));
+    // A document is fuel if any of its lines is, not only the first one; only a purchase (a sale of
+    // INROPRIN is never «fuel without a plate»). The item that made it fuel goes with it, to show why.
+    const fuel = new Map<string, string>();
+    for (const f of rows) if (f.origen === 'RECIBIDO' && esCombustible(f.descripcion) && !fuel.has(keyOf(f))) fuel.set(keyOf(f), (f.descripcion ?? '').trim());
     for (const f of rows) {
         if (!f.proveedorRuc && !f.serie) continue;
         const typeName = nombreDeTipo(f.tipoComprobante);
@@ -40,14 +79,19 @@ export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
 
         const kind = kindOf(typeName);
         const isNote = kind === 'C';
+        // The other party: the supplier of a purchase, the CUSTOMER of a sale (the «proveedor»
+        // columns are always who issued it, INROPRIN itself on a sale: 04/11/2026).
+        const sale = origin === 'venta' && !!text(f.clienteRuc);
         const currency = text(f.moneda) || 'PEN';
         const oc = text(f.ocCarpeta);
         const proofStatus = text(f.detraccionConstanciaEstado);
         docs.push({
             period: text(f.periodo),
             origin,
-            ruc: text(f.proveedorRuc),
-            name: nameCase(f.proveedorNombre),
+            ruc: sale ? text(f.clienteRuc) : text(f.proveedorRuc),
+            name: nameCase(sale ? f.clienteNombre : f.proveedorNombre),
+            issuerRuc: text(f.proveedorRuc),
+            typeName: typeLabel(text(f.tipoComprobante), kind),
             kind,
             currency,
             total: round2((isNote ? -1 : 1) * Math.abs(f.totalComprobante ?? 0)),
@@ -79,8 +123,10 @@ export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
                           status: proofStatus,
                       }
                     : null,
-            plate: text(f.placa),
+            // The plate only matters on what is bought (fuel, tolls).
+            plate: origin === 'compra' ? text(f.placa) : '',
             fuel: fuel.has(key),
+            fuelItem: fuel.get(key) ?? '',
             concar: text(f.concar),
             concarDiff: f.concarDiferencia ?? null,
         });

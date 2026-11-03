@@ -185,8 +185,10 @@ Authorization: Bearer <token>
 → {conjunto, pagina, filas, siguiente, leido_en}   (pedir ?pagina=<siguiente> hasta que sea null)
 ```
 
-`sire` trae cada comprobante recibido con su última línea del Registro de Compras y **las OC y centros de
-costo** a los que lo unieron los robots. Nada más sale por aquí (`src/modules/apps/domain/entities/AppData.ts`).
+`sire` trae cada comprobante recibido con su última línea del Registro de Compras, **las OC y centros de
+costo** a los que lo unieron los robots y **dónde ya está en CONCAR** (`concar`: periodo, asiento, total y
+diferencia, que copia `pnpm concar:sync`; vacío = falta registrarlo, no volver a subir lo que ya tiene).
+Nada más sale por aquí (`src/modules/apps/domain/entities/AppData.ts`).
 
 Dar un token: `pnpm apps:token carga-concar` imprime el token (va al `.env` de cada PC como
 `INROCONTA_TOKEN`, junto con `INROCONTA_URL`) y la entrada `carga-concar=<sha256>` que se agrega a

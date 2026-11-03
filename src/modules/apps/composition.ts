@@ -1,6 +1,6 @@
 // Composition root of the desktop apps context: «is there an update?» for Carga CONCAR and the
 // other desktop apps (docs/database/v2/008_aplicaciones.sql), and the data they may read with
-// their token (padrón, SSCO, SIRE with its OC). Public: the apps have no session.
+// their token (padrón, SSCO, SIRE with its OC and its CONCAR lines). Public: the apps have no session.
 import 'server-only';
 import { COMPANY_RUC } from '../../shared/config/company.ts';
 import { checkUpdate, type UpdateOutcome, type UpdateRequest } from './application/checkUpdate.ts';

@@ -1,5 +1,5 @@
 // What a desktop app (Carga CONCAR…) may read of the base, one page at a time:
-//   GET /api/apps/<codigo>/datos/<padron|ssco|sire>?pagina=0
+//   GET /api/apps/<codigo>/datos/<padron|ssco|sire>?pagina=0   (sire: each invoice with its OCs and its CONCAR lines)
 //   header Authorization: Bearer <token of the app>   (APPS_DATOS_TOKENS keeps its SHA-256)
 // → 200 {conjunto, pagina, filas, siguiente, leido_en}: ask again with ?pagina=<siguiente> until it is null.
 // PUBLIC route (the apps have no session, it does not go through answer()), but nothing comes out

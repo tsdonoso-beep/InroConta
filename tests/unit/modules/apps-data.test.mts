@@ -73,3 +73,23 @@ describe('readAppData', () => {
         expect(await readAppData(port('fail'), tokens, 'x', req({}))).toEqual({ kind: 'failed', message: 'sire: timeout' });
     });
 });
+
+describe('sireRow', () => {
+    it('says where CONCAR already has the invoice, and nothing while it is still to register', async () => {
+        vi.doMock('server-only', () => ({}));
+        const { sireRow } = await import('../../../src/modules/apps/infrastructure/SupabaseAppDataAdapter.ts');
+        const doc = { emisor_ruc: '20304293111', tipo: '01', serie: 'F015', numero: '475', registro_compras: [], comprobante_oc: [] };
+        const en = sireRow({
+            ...doc,
+            concar_registro: [
+                { periodo: 202609, asiento: '11-090010', total: '20.00', diferencia: null },
+                { periodo: 202608, asiento: '11-080001', total: '1480.01', diferencia: '0.01' },
+            ],
+        });
+        expect(en.concar).toEqual([
+            { periodo: 202608, asiento: '11-080001', total: 1480.01, diferencia: 0.01 },
+            { periodo: 202609, asiento: '11-090010', total: 20, diferencia: null },
+        ]);
+        expect(sireRow({ ...doc, concar_registro: null }).concar).toEqual([]);
+    });
+});

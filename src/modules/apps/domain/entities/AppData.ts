@@ -30,7 +30,19 @@ export interface SscoRow {
     publicado_el: string | null;
 }
 
-/** A received document of the purchase register (its latest SIRE line) and its OCs. */
+/** Where CONCAR has a document (concar_registro, copied by pnpm concar:sync). */
+export interface ConcarLine {
+    /** yyyymm of the CONCAR table it was registered in. */
+    periodo: number;
+    /** subdiario-asiento, 11-080001. */
+    asiento: string;
+    /** What CONCAR says, in the document's currency. */
+    total: number | null;
+    /** |CONCAR| minus |SUNAT|; null when it can't be compared. */
+    diferencia: number | null;
+}
+
+/** A received document of the purchase register (its latest SIRE line), its OCs and where it is in CONCAR. */
 export interface SireRow {
     periodo: number | null;
     proveedor_ruc: string;
@@ -52,6 +64,8 @@ export interface SireRow {
     oc: string[];
     /** Their cost centres, «PROY-2024-032 PRONIED…», without repeats. */
     centro_costo: string[];
+    /** Its lines in CONCAR's purchase register: empty = still to register (do not load it twice). */
+    concar: ConcarLine[];
 }
 
 /** One page: `siguiente` is the next page's number, or null when this was the last. */

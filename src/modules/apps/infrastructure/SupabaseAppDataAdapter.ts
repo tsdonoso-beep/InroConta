@@ -1,5 +1,6 @@
 // The pages of /api/apps/<codigo>/datos/<conjunto> from the v2 tables, in the shape Carga CONCAR
-// kept from the old base (padron_ruc, ruc_ssco, comprobantes_sunat), plus the OC of each invoice.
+// kept from the old base (padron_ruc, ruc_ssco, comprobantes_sunat), plus the OC of each invoice
+// and where CONCAR already has it.
 import 'server-only';
 import { err, ok, type Result } from 'neverthrow';
 import type { SourceError } from '../../../shared/errors.ts';
@@ -33,7 +34,7 @@ const ssco = (r: Row): SscoRow => ({
     publicado_el: s(r.publicado_el),
 });
 
-function sire(r: Row): SireRow {
+export function sireRow(r: Row): SireRow {
     // A document is one row per month in the register: the latest reading counts.
     const lines = ((r.registro_compras as Row[] | null) ?? []).sort((a, b) => String(b.ultima_vez).localeCompare(String(a.ultima_vez)));
     const l = lines[0] ?? {};
@@ -61,13 +62,17 @@ function sire(r: Row): SireRow {
         estado: s(l.estado),
         oc: [...new Set(ocs.map((o) => String(o.codigo)).filter(Boolean))],
         centro_costo: [...new Set(ocs.map(cc).filter(Boolean))],
+        concar: ((r.concar_registro as Row[] | null) ?? [])
+            .map((c) => ({ periodo: Number(c.periodo), asiento: String(c.asiento), total: n(c.total), diferencia: n(c.diferencia) }))
+            .sort((a, b) => a.periodo - b.periodo || a.asiento.localeCompare(b.asiento)),
     };
 }
 
 const SIRE =
     'id,emisor_ruc,tipo,serie,numero,fecha_emision,periodo,moneda,total,emisor:emisor_ruc(razon_social),' +
     'registro_compras!inner(periodo,estado,total,base_dg,igv_dg,base_dgng,igv_dgng,base_dng,igv_dng,ultima_vez),' +
-    'comprobante_oc(orden_compra(codigo,centro_costo:centro_costo_id(codigo,nombre)))';
+    'comprobante_oc(orden_compra(codigo,centro_costo:centro_costo_id(codigo,nombre))),' +
+    'concar_registro(periodo,asiento,total,diferencia)';
 
 export class SupabaseAppDataAdapter implements AppDataPort {
     async page(set: AppDataSet, companyRuc: string, page: number): Promise<Result<unknown[], SourceError>> {
@@ -93,7 +98,7 @@ export class SupabaseAppDataAdapter implements AppDataPort {
                 return err({ kind: 'source-failed', message: `${set}: ${error.message}` });
             }
             const rows = (data ?? []) as unknown as Row[];
-            return ok(set === 'padron' ? rows.map(padron) : set === 'ssco' ? rows.map(ssco) : rows.map(sire));
+            return ok(set === 'padron' ? rows.map(padron) : set === 'ssco' ? rows.map(ssco) : rows.map(sireRow));
         } catch (e) {
             console.error(`[db] app data ${set} threw`, e);
             return err({ kind: 'source-failed', message: `${set}: ${e instanceof Error ? e.message : String(e)}` });

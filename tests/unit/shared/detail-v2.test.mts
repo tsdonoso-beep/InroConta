@@ -187,3 +187,71 @@ describe('detailLinesFromV2: the customer of a sale', () => {
         expect([line.proveedorRuc, line.clienteRuc, line.clienteNombre]).toEqual(['20512201611', '20131370998', 'MINISTERIO DE EDUCACION']);
     });
 });
+
+describe('detailLinesFromV2: a DUA (types 50-54)', () => {
+    // 118-2026-10-132827, the case of Contabilidad's video (03/11/2026): the SIRE line says USD, but
+    // S/ 621,686.92 = (CIF + tributes in US$ 180,932.78) × 3.43601.
+    const dua = (extra: Row = {}) =>
+        doc('50', {
+            tipo: '50',
+            serie: '118',
+            numero: '132827',
+            fecha_emision: '2026-03-21',
+            moneda: 'USD',
+            total: 621686.92,
+            tipo_cambio: 3.43601,
+            emisor_ruc: '0',
+            emisor: { razon_social: 'BEIFANG' },
+            xml_drive_id: null,
+            pdf_drive_id: null,
+            ...extra,
+        });
+    const oc = (id: string, codigo: string, dam: string | null = null) => ({ id, codigo, procedencia: 'IMPORTACION', centro_costo: null, dam });
+
+    it('is in soles: the total is not multiplied again by the exchange rate', () => {
+        const [line] = detailLinesFromV2(source({ docs: [dua()] }));
+        expect([line.moneda, line.totalComprobante, line.tipoCambio, line.totalSoles]).toEqual(['PEN', 621686.92, 1, 621686.92]);
+    });
+
+    it('finds its OC in COMEX (IMPO - DUAS) and takes the full number from there', () => {
+        const [line] = detailLinesFromV2(
+            source({ docs: [dua()], orders: [oc('o1', '572-2025'), oc('o2', '171-2026')], duas: [{ orden_compra_id: 'o1', dua: '118-2026-10-132827' }] }),
+        );
+        expect([line.ocCarpeta, line.duaNumero]).toEqual(['572-2025', '118-2026-10-132827']);
+    });
+
+    it('also in the DAM column of the STATUS, and without COMEX gives the number it can (no regime)', () => {
+        const [byDam] = detailLinesFromV2(source({ docs: [dua()], orders: [oc('o1', '572-2025', 'DAM 118-132827 / 118-140001')] }));
+        expect([byDam.ocCarpeta, byDam.duaNumero]).toEqual(['572-2025', '118-2026-132827']);
+        const [alone] = detailLinesFromV2(source({ docs: [dua()] }));
+        expect([alone.ocCarpeta, alone.duaNumero]).toEqual([undefined, '118-2026-132827']);
+    });
+
+    it('trusts a bare number only when it points to one OC, and never another office or year', () => {
+        const two = source({
+            docs: [dua()],
+            orders: [oc('o1', '572-2025'), oc('o2', '600-2025')],
+            duas: [
+                { orden_compra_id: 'o1', dua: '132827' },
+                { orden_compra_id: 'o2', dua: '132827' },
+            ],
+        });
+        expect(detailLinesFromV2(two)[0].ocCarpeta).toBeUndefined();
+        const one = source({ docs: [dua()], orders: [oc('o1', '572-2025')], duas: [{ orden_compra_id: 'o1', dua: '132827' }] });
+        expect(detailLinesFromV2(one)[0].ocCarpeta).toBe('572-2025');
+        const other = source({
+            docs: [dua()],
+            orders: [oc('o1', '572-2025')],
+            duas: [
+                { orden_compra_id: 'o1', dua: '235-2026-10-132827' },
+                { orden_compra_id: 'o1', dua: '118-2025-10-132827' },
+            ],
+        });
+        expect(detailLinesFromV2(other)[0].ocCarpeta).toBeUndefined();
+    });
+
+    it('leaves an invoice in dollars as it was', () => {
+        const [line] = detailLinesFromV2(source({ docs: [doc('7', { moneda: 'USD', total: 100, tipo_cambio: 3.7 })] }));
+        expect([line.moneda, line.totalSoles]).toEqual(['USD', 370]);
+    });
+});

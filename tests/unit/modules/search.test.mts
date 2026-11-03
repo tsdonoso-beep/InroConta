@@ -41,6 +41,7 @@ const doc = (p: Partial<Doc>): Doc => ({
     typeName: '',
     concar: '',
     concarDiff: null,
+    duaNumber: '',
     ...p,
 });
 
@@ -52,6 +53,12 @@ const DOCS = [
 ];
 
 describe('searchDocs (buscarFacturas)', () => {
+    it('finds a DUA by its full number, with or without the regime', () => {
+        const withDua = [...DOCS, doc({ number: '118-132827', kind: 'U', name: 'BEIFANG', duaNumber: '118-2026-10-132827' })];
+        expect(searchDocs(withDua, '118-2026-10-132827').found.map((d) => d.number)).toEqual(['118-132827']);
+        expect(searchDocs(withDua, '118-2026-132827').total).toBe(1);
+        expect(searchDocs(withDua, '118-132827').total).toBe(1);
+    });
     it('finds by vehicle plate, with or without the dash, and falls back to the series when no plate matches', () => {
         const withPlates = [...DOCS, doc({ number: 'F777-1', name: 'GRIFO SAC', plate: 'ABC123 / D4E567', fuel: true })];
         expect(searchDocs(withPlates, 'abc-123').found.map((d) => d.number)).toEqual(['F777-1']);

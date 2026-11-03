@@ -137,7 +137,7 @@ export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
             ) : (
                 <p className="text-[13px] text-ink-2">
                     {d.kind === 'U'
-                        ? 'Es una DUA (declaración de importación), no una factura: SUNAT no trae el detalle de productos. Lo importado está en la DAM y en la carpeta de COMEX de la OC; el nombre es el del exportador del exterior.'
+                        ? `Es una DUA (declaración de importación${d.duaNumber ? ` ${d.duaNumber}` : ''}), no una factura: SUNAT no trae el detalle de productos. Lo importado está en la DAM y en la carpeta de COMEX de la OC${d.oc ? ` ${d.oc}` : ''}; el nombre es el del exportador del exterior. Su monto está en soles (el SIRE lo marca en dólares, pero es el CIF más los tributos ya convertidos).`
                         : d.xml
                           ? 'El XML de este comprobante no trae líneas de detalle.'
                           : 'Todavía no hay detalle: el robot aún no bajó el XML de este comprobante (está en el registro de compras de SUNAT).'}

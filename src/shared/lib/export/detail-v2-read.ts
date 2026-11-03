@@ -17,6 +17,8 @@ export interface DetailSource {
     withholdings: Row[];
     /** The CONCAR purchase-register lines linked to a comprobante (concar_registro, migration v2 017). */
     concar?: Row[];
+    /** COMEX's DUA of each import OC (IMPO - DUAS): how a DUA of the SIRE finds its OC. */
+    duas?: Row[];
 }
 
 const DOC =
@@ -38,7 +40,7 @@ function reader(sb: SupabaseClient) {
 
 export async function readDetailSource(sb: SupabaseClient, companyRuc: string): Promise<DetailSource> {
     const read = reader(sb);
-    const [docs, items, sire, links, orders, folders, proofs, withholdings, concar] = await Promise.all([
+    const [docs, items, sire, links, orders, folders, proofs, withholdings, concar, duas] = await Promise.all([
         read('comprobante', DOC, (q) => q.eq('empresa_ruc', companyRuc).order('id')),
         read('comprobante_item', 'comprobante_id,linea,descripcion,cantidad,unidad,precio_unitario,importe', (q) => q.order('comprobante_id').order('linea')),
         read('registro_compras', 'id,comprobante_id,total,tipo_cambio,base_dg,igv_dg,base_dgng,igv_dgng,base_dng,igv_dng,ultima_vez', (q) =>
@@ -49,7 +51,7 @@ export async function readDetailSource(sb: SupabaseClient, companyRuc: string): 
         ),
         read(
             'orden_compra',
-            'id,codigo,procedencia,situacion_pago,comprador,comprador_segun,area,legajo_en,legajo_revision,legajo_le_falta,centro_costo_segun,' +
+            'id,codigo,procedencia,situacion_pago,comprador,comprador_segun,area,legajo_en,legajo_revision,legajo_le_falta,centro_costo_segun,dam,' +
                 'centro_costo:centro_costo_id(codigo,nombre,es_area,concar_codigo)',
             (q) => q.eq('empresa_ruc', companyRuc).order('id'),
         ),
@@ -67,6 +69,9 @@ export async function readDetailSource(sb: SupabaseClient, companyRuc: string): 
         read('concar_registro', 'id,comprobante_id,periodo,asiento,diferencia', (q) =>
             q.eq('empresa_ruc', companyRuc).not('comprobante_id', 'is', null).order('id'),
         ),
+        read('orden_compra_dua', 'orden_compra_id,dua,orden:orden_compra_id!inner(empresa_ruc)', (q) =>
+            q.eq('orden.empresa_ruc', companyRuc).order('orden_compra_id').order('dua'),
+        ),
     ]);
-    return { docs, items, sire, links, orders, folders, proofs, withholdings, concar };
+    return { docs, items, sire, links, orders, folders, proofs, withholdings, concar, duas };
 }

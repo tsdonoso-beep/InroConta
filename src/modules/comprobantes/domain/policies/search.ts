@@ -42,6 +42,9 @@ function matches(docs: Doc[], q: string): Doc[] {
         const byPlate = docs.filter((d) => platesOf(d).includes(plate));
         if (byPlate.length) return byPlate;
     }
+    // A DUA's full number («118-2026-10-132827», the year and regime optional): its office and number.
+    const dua = /^(\d{3})[\s-]+20\d\d[\s-]+(?:\d{2}[\s-]+)?0*(\d+)$/.exec(Q);
+    if (dua) return docs.filter((d) => d.kind === 'U' && d.number === `${dua[1]}-${dua[2]}`);
     const series = /^([A-Z0-9]{3,4})[\s-]+0*(\d+)$/.exec(Q);
     const bare = q.replace(/^S\/\s*|^US\$\s*/i, '');
     const amount = /^-?[\d,]*\.\d{1,2}$/.test(bare) ? Number(q.replace(/[^\d.-]/g, '')) : null;

@@ -50,6 +50,7 @@ const TYPE_NAMES: Record<string, string> = {
     '46': 'Formulario de SUNAT',
     '50': 'DUA de importación',
     '52': 'Despacho simplificado de importación',
+    '53': 'Declaración de mensajería (courier)',
     '87': 'Nota de crédito especial',
     '88': 'Nota de débito especial',
     '91': 'Comprobante de no domiciliado',
@@ -82,7 +83,8 @@ export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
         // The other party: the supplier of a purchase, the CUSTOMER of a sale (the «proveedor»
         // columns are always who issued it, INROPRIN itself on a sale: 04/11/2026).
         const sale = origin === 'venta' && !!text(f.clienteRuc);
-        const currency = text(f.moneda) || 'PEN';
+        // A DUA's amounts are in soles even when the SIRE line says USD (src/shared/lib/sunat/dua.ts).
+        const currency = kind === 'U' ? 'PEN' : text(f.moneda) || 'PEN';
         const oc = text(f.ocCarpeta);
         const proofStatus = text(f.detraccionConstanciaEstado);
         docs.push({
@@ -129,6 +131,7 @@ export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
             fuelItem: fuel.get(key) ?? '',
             concar: text(f.concar),
             concarDiff: f.concarDiferencia ?? null,
+            duaNumber: kind === 'U' ? text(f.duaNumero) : '',
         });
     }
     return docs;

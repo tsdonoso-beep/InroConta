@@ -98,3 +98,18 @@ describe('filterDocs: the vehicle plate', () => {
         expect(isFiltered({ ...DOC_LIST_DEFAULT, plate: 'with' })).toBe(true);
     });
 });
+
+describe('filterDocs: CONCAR', () => {
+    const docs = [
+        doc({ number: 'F020-1', concar: '11-080001 (ago 2026)', concarDiff: 0 }),
+        doc({ number: 'F020-2', concar: '11-080002 (ago 2026)', concarDiff: -45.39 }),
+        doc({ number: 'F020-3' }),
+        doc({ number: 'F020-4', origin: 'venta' }),
+    ];
+    it('keeps the ones in CONCAR, the purchases still to register, and the ones with another amount', () => {
+        expect(numbers(filterDocs(docs, { ...DOC_LIST_DEFAULT, concar: 'in' }))).toEqual(['F020-1', 'F020-2']);
+        expect(numbers(filterDocs(docs, { ...DOC_LIST_DEFAULT, concar: 'missing' }))).toEqual(['F020-3']);
+        expect(numbers(filterDocs(docs, { ...DOC_LIST_DEFAULT, concar: 'diff' }))).toEqual(['F020-2']);
+        expect(isFiltered({ ...DOC_LIST_DEFAULT, concar: 'missing' })).toBe(true);
+    });
+});

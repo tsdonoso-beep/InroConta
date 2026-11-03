@@ -7,6 +7,7 @@ import type { Doc } from '../../../modules/comprobantes/application/views.ts';
 import { Chip } from '../../../shared/ui/card.tsx';
 import { driveFile, money, monthLabel } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
+import { ConcarMark } from '../_comprobantes/concar-mark.tsx';
 import type { RucIndex } from '../_lib/stores.ts';
 import { GoodTaxpayerMark } from '../_ruc/taxpayer-card.tsx';
 import { InvoiceDetail } from './invoice-detail.tsx';
@@ -71,6 +72,7 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                     <div className={SUB}>
                         {KIND_NAME[d.kind]} · {d.origin === 'venta' ? 'emitida' : 'recibida'}
                     </div>
+                    <ConcarMark d={d} />
                     {(d.plate || d.fuel) && (
                         <div className="mt-1 flex flex-wrap gap-1">
                             {d.plate ? (

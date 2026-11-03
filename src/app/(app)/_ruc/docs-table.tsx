@@ -3,6 +3,7 @@
 import type { Doc } from '../../../modules/comprobantes/application/views.ts';
 import { T } from '../../../shared/ui/bits.tsx';
 import { driveFile, money } from '../../../shared/ui/format.ts';
+import { ConcarMark } from '../_comprobantes/concar-mark.tsx';
 
 export const KIND_NAMES = { F: 'Factura', B: 'Boleta', C: 'Nota de crédito', D: 'Nota de débito', O: 'Otro' } as const;
 
@@ -40,7 +41,14 @@ export function DocsTable({ docs, withProvider }: { docs: Doc[]; withProvider: b
                             </td>
                             <td className={T.td}>{KIND_NAMES[d.kind]}</td>
                             <td className={`${T.td} whitespace-nowrap`}>{d.issuedOn || '—'}</td>
-                            <td className={T.td}>{d.origin === 'compra' ? 'Compra' : d.origin === 'venta' ? 'Venta' : ''}</td>
+                            <td className={T.td}>
+                                {d.origin === 'compra' ? 'Compra' : d.origin === 'venta' ? 'Venta' : ''}
+                                {d.origin === 'compra' && (
+                                    <div>
+                                        <ConcarMark d={d} />
+                                    </div>
+                                )}
+                            </td>
                             <td className={T.tdNum}>{money(d.total, d.currency)}</td>
                         </tr>
                     ))}

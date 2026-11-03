@@ -5,7 +5,7 @@
 // filters over its rows. Everything is already in the browser (the docs store), so a filter answers
 // at once; only the page on screen is drawn (shared/ui/pager.tsx). Buscar factura adds what SUNAT says
 // of each document's RUC (SSCO, not active or not found), which needs the RUC cards. The filters, the
-// order and the page go in the URL (?emision=&clase=&cv=&mon=&desde=&hasta=&cond=&cpe_orden=&cpe_pag=):
+// order and the page go in the URL (?emision=&clase=&cv=&mon=&desde=&hasta=&placa=&concar=&cond=&cpe_orden=&cpe_pag=):
 // the two screens never show it at once, so they share one store.
 import { useMemo } from 'react';
 import {
@@ -18,6 +18,7 @@ import {
     type Doc,
     type DocListFilter,
     type DocSort,
+    type ConcarFilter,
     type PlateFilter,
 } from '../../../modules/comprobantes/application/views.ts';
 import { docHasFlag, type DocFlag, type PartyLookup } from '../../../modules/ruc/application/views.ts';
@@ -41,6 +42,11 @@ const PLATES: { value: PlateFilter; label: string }[] = [
     { value: 'with', label: 'Con placa' },
     { value: 'fuel', label: 'Combustible' },
     { value: 'fuel-without', label: 'Combustible sin placa' },
+];
+const CONCAR: { value: ConcarFilter; label: string }[] = [
+    { value: 'in', label: 'En CONCAR' },
+    { value: 'missing', label: 'Falta en CONCAR' },
+    { value: 'diff', label: 'En CONCAR con otro monto' },
 ];
 const FLAGS: { value: DocFlag; label: string }[] = [
     { value: 'observed', label: 'SSCO, no activo o no habido' },
@@ -66,6 +72,7 @@ export const docList$ = urlState<DocListText>(
         min: 'desde',
         max: 'hasta',
         plate: 'placa',
+        concar: 'concar',
         flag: 'cond',
         sort: 'cpe_orden',
         page: 'cpe_pag',
@@ -74,6 +81,7 @@ export const docList$ = urlState<DocListText>(
         kind: ['', ...Object.keys(KIND_NAMES)],
         origin: ['', 'compra', 'venta'],
         plate: ['', ...PLATES.map((p) => p.value)],
+        concar: ['', ...CONCAR.map((c) => c.value)],
         flag: ['', ...FLAGS.map((f) => f.value)],
         sort: SORTS.map((s) => s.value),
     },
@@ -121,6 +129,7 @@ export function useDocList(docs: Doc[], at?: PartyLookup & { ready: boolean }): 
             min: bound(t.min),
             max: bound(t.max),
             plate: at ? t.plate : '',
+            concar: t.concar,
             sort: t.sort,
         }),
         [t, at],
@@ -184,6 +193,16 @@ export function DocFilters({ docs, state, withFlags = false }: { docs: Doc[]; st
                 <AmountBox placeholder="Monto desde" value={state.text.min} onChange={(min) => set({ min })} />
                 <AmountBox placeholder="hasta" value={state.text.max} onChange={(max) => set({ max })} />
             </span>
+            {docs.some((d) => d.origin === 'compra') && (
+                <Select label="CONCAR" value={filter.concar} onChange={(v) => set({ concar: v as ConcarFilter })}>
+                    <option value="">Esté o no en CONCAR</option>
+                    {CONCAR.map((c) => (
+                        <option key={c.value} value={c.value}>
+                            {c.label}
+                        </option>
+                    ))}
+                </Select>
+            )}
             {withFlags && (
                 <Select label="Placa" value={filter.plate} onChange={(v) => set({ plate: v as PlateFilter })}>
                     <option value="">Con o sin placa</option>

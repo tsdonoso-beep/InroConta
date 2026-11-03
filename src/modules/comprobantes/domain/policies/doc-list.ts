@@ -7,6 +7,8 @@ import type { Doc, DocKind, Origin } from '../entities/Doc.ts';
 export type DocSort = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc' | 'number';
 /** with: names a vehicle plate · fuel: fuel, with or without · fuel-without: fuel that names none (it does not support the expense). */
 export type PlateFilter = '' | 'with' | 'fuel' | 'fuel-without';
+/** in: registered in CONCAR · missing: a purchase not registered yet · diff: registered with another amount. */
+export type ConcarFilter = '' | 'in' | 'missing' | 'diff';
 
 export interface DocListFilter {
     /** A period code (src/shared/period.ts), applied to the date of issue; '' = every date. */
@@ -18,10 +20,21 @@ export interface DocListFilter {
     min: number | null;
     max: number | null;
     plate: PlateFilter;
+    concar: ConcarFilter;
     sort: DocSort;
 }
 
-export const DOC_LIST_DEFAULT: DocListFilter = { period: '', kind: '', origin: '', currency: '', min: null, max: null, plate: '', sort: 'date-desc' };
+export const DOC_LIST_DEFAULT: DocListFilter = {
+    period: '',
+    kind: '',
+    origin: '',
+    currency: '',
+    min: null,
+    max: null,
+    plate: '',
+    concar: '',
+    sort: 'date-desc',
+};
 
 const byNumber = (a: Doc, b: Doc) => a.number.localeCompare(b.number, 'es', { numeric: true });
 
@@ -34,7 +47,7 @@ const COMPARE: Record<DocSort, (a: Doc, b: Doc) => number> = {
 };
 
 /** Whether the filter narrows anything (the screen offers «Quitar filtros» then). */
-export const isFiltered = (f: DocListFilter) => !!(f.period || f.kind || f.origin || f.currency || f.plate || f.min !== null || f.max !== null);
+export const isFiltered = (f: DocListFilter) => !!(f.period || f.kind || f.origin || f.currency || f.plate || f.concar || f.min !== null || f.max !== null);
 
 function plateOk(d: Doc, f: PlateFilter): boolean {
     switch (f) {
@@ -44,6 +57,22 @@ function plateOk(d: Doc, f: PlateFilter): boolean {
             return d.fuel;
         case 'fuel-without':
             return d.fuel && !d.plate;
+        default:
+            return true;
+    }
+}
+
+/** From 5 céntimos: below that it is rounding. */
+export const concarDiffers = (d: Doc) => d.concarDiff !== null && Math.abs(d.concarDiff) >= 0.05;
+
+function concarOk(d: Doc, f: ConcarFilter): boolean {
+    switch (f) {
+        case 'in':
+            return !!d.concar;
+        case 'missing':
+            return d.origin === 'compra' && !d.concar;
+        case 'diff':
+            return concarDiffers(d);
         default:
             return true;
     }
@@ -60,6 +89,7 @@ export function filterDocs(docs: Doc[], f: DocListFilter): Doc[] {
             (f.min === null || amount >= f.min - 0.005) &&
             (f.max === null || amount <= f.max + 0.005) &&
             plateOk(d, f.plate) &&
+            concarOk(d, f.concar) &&
             dateInPeriod(p, isoOf(d.issuedOn))
         );
     });

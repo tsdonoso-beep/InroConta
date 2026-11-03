@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeKardexRows, encodeKardexRows } from '../../../src/modules/kardex/application/wire.ts';
 import type { KardexChange, KardexRow } from '../../../src/modules/kardex/domain/entities/Kardex.ts';
 import { analyzeKardex, lateRegistrations } from '../../../src/modules/kardex/domain/policies/analytics.ts';
-import { compareKardex, diffsFromChanges } from '../../../src/modules/kardex/domain/policies/compare.ts';
+import { compareKardex, diffsFromChanges, previousMonth, withClosing } from '../../../src/modules/kardex/domain/policies/compare.ts';
 import { cellDate, headerKey, kardexFromSheet, pickKardexSheet } from '../../../src/modules/kardex/domain/policies/excel.ts';
 
 // The headers as Contabilidad's download has them (KARDEX_INROPRIN_2026.xlsx), in their order, with
@@ -251,5 +251,30 @@ describe('the rows on the wire', () => {
     it('decodes what it encodes', () => {
         const rows = [row({ id: 'K1' }), row({ id: 'K2', voucher: 'VS-2', inQty: 1.5, outQty: 0 })];
         expect(decodeKardexRows(encodeKardexRows(rows, 'x')).rows).toEqual(rows);
+    });
+});
+
+describe('«mes cerrado» as Contabilidad closes, and no mixed units', () => {
+    it('re-marks the months up to the last closing, and knows the month before', () => {
+        const items = [
+            { month: '2026-10', closedMonth: true },
+            { month: '2026-09', closedMonth: false },
+            { month: '', closedMonth: true },
+        ];
+        expect(withClosing(items, '2026-09').map((x) => x.closedMonth)).toEqual([false, true, false]);
+        expect([previousMonth('2026-11-03'), previousMonth('2027-01-02')]).toEqual(['2026-10', '2026-12']);
+    });
+    it('counts products and vouchers per month, and keeps each product with its unit', () => {
+        const r = compareKardex(
+            [row({ unit: 'GLN' }), row({ voucher: 'VS-5', sku: 'SKU-2', unit: 'KG', outQty: 1 })],
+            [row({ unit: 'GLN', outQty: 9 }), row({ voucher: 'VS-5', sku: 'SKU-2', unit: 'KG', outQty: 2 })],
+            '2026-11-03',
+        );
+        const a = analyzeKardex(r.diffs);
+        expect([a.totals.products, a.totals.vouchers, a.months[0].products, a.months[0].vouchers]).toEqual([2, 2, 2, 2]);
+        expect(a.skus.map((s) => [s.sku, s.unit, s.net])).toEqual([
+            ['SKU-1', 'GLN', -5],
+            ['SKU-2', 'KG', -1],
+        ]);
     });
 });

@@ -12,12 +12,20 @@ const cell = (value: string | number | null) => (value == null ? null : { value 
 export async function downloadAnalysis(diffs: KardexDiff[], a: KardexAnalysis, label: string): Promise<void> {
     const { default: writeXlsxFile } = await import('write-excel-file/browser');
     const months = [
-        head(['Mes', '¿Cerrado?', 'Nuevos', 'Cambiados', 'Borrados', 'Δ Ingresos', 'Δ Salidas']),
-        ...a.months.map((m) => [cell(m.month), cell(m.closed ? 'Sí' : 'No'), cell(m.new), cell(m.changed), cell(m.deleted), cell(m.inDelta), cell(m.outDelta)]),
+        head(['Mes', '¿Cerrado?', 'Nuevos', 'Cambiados', 'Borrados', 'Productos', 'Vales']),
+        ...a.months.map((m) => [
+            cell(m.month),
+            cell(m.closed ? 'Sí' : 'No'),
+            cell(m.new),
+            cell(m.changed),
+            cell(m.deleted),
+            cell(m.products),
+            cell(m.vouchers),
+        ]),
     ];
     const products = [
-        head(['Código SIDIGE', 'Producto', 'Δ Ingresos', 'Δ Salidas', 'Saldo']),
-        ...a.skus.map((s) => [cell(s.sku), cell(s.product), cell(s.inDelta), cell(s.outDelta), cell(s.net)]),
+        head(['Código SIDIGE', 'Producto', 'Unidad', 'Δ Ingresos', 'Δ Salidas', 'Saldo']),
+        ...a.skus.map((s) => [cell(s.sku), cell(s.product), cell(s.unit), cell(s.inDelta), cell(s.outDelta), cell(s.net)]),
     ];
     const detail = [
         head([
@@ -45,6 +53,7 @@ export async function downloadAnalysis(diffs: KardexDiff[], a: KardexAnalysis, l
             cell(d.operation),
             cell(d.sku),
             cell(d.product),
+            cell(d.unit),
             cell(KIND[d.kind]),
             cell(d.fields.map((f) => `${f.field}: ${f.before || '(vacío)'} → ${f.after || '(vacío)'}`).join(' · ')),
             cell(d.inDelta),

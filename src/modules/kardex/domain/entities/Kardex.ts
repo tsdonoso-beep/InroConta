@@ -107,6 +107,8 @@ export interface KardexDiff {
     operation: string;
     responsible: string;
     project: string;
+    /** The product's unit (GLN, KG, UNIDAD…): quantities of different units are never added. */
+    unit: string;
     fields: FieldChange[];
     /** How much the change moved: + it added, − it took away; null when it is not known. */
     inDelta: number | null;

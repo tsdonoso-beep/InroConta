@@ -15,6 +15,8 @@ import {
     diffsFromChanges,
     kardexFromSheet,
     pickKardexSheet,
+    previousMonth,
+    withClosing,
     type ExcelComparison,
     type KardexRead,
     type KardexRow,
@@ -25,7 +27,8 @@ import { dayTime, thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
 import { kardexRowsStore } from '../_lib/stores.ts';
 import { urlState } from '../_lib/url-state.ts';
-import { KardexAnalysis } from './analysis.tsx';
+import { KardexAnalysis, monthName } from './analysis.tsx';
+import { remember, useRemembered } from './memory.ts';
 
 type Mode = 'fecha' | 'excel';
 const MODES: { value: Mode; label: string }[] = [
@@ -41,7 +44,7 @@ const limaLocal = (d: Date) => new Date(d.getTime() - LIMA).toISOString().slice(
 const fromLima = (v: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? new Date(`${v}:00-05:00`).toISOString() : '');
 const todayLima = () => limaLocal(new Date()).slice(0, 10);
 
-function presets(firstReadAt: string) {
+function presets(firstReadAt: string, lastDownload: string) {
     const now = new Date();
     const today = limaLocal(now);
     const first = `${today.slice(0, 8)}01T00:00`;
@@ -49,6 +52,14 @@ function presets(firstReadAt: string) {
         y = Number(today.slice(0, 4));
     const prev = m === 1 ? `${y - 1}-12-01T00:00` : `${y}-${String(m - 1).padStart(2, '0')}-01T00:00`;
     const out = [
+        ...(lastDownload
+            ? [
+                  {
+                      label: `Desde mi último Excel subido (${lastDownload.slice(8, 10)}/${lastDownload.slice(5, 7)} ${lastDownload.slice(11, 16)})`,
+                      value: lastDownload,
+                  },
+              ]
+            : []),
         { label: 'Hace 7 días', value: limaLocal(new Date(now.getTime() - 7 * 86400_000)) },
         { label: 'Desde el 1 de este mes', value: first },
         { label: 'Desde el 1 del mes pasado', value: prev },
@@ -68,14 +79,26 @@ function useBaseRows() {
     return { base: useMemo(() => (data ? decodeKardexRows(data) : null), [data]), error };
 }
 
-function SinceDate({ data }: { data: KardexRead }) {
+/**
+ * Where «desde una fecha» starts when nothing was chosen: the last Excel this person uploaded, else a
+ * week ago, but never before the robot's history (that would open the screen with a warning).
+ */
+function defaultSince(firstReadAt: string, lastDownload: string): string {
+    if (lastDownload) return lastDownload;
+    const week = limaLocal(new Date(Date.now() - 7 * 86400_000));
+    const first = firstReadAt ? limaLocal(new Date(firstReadAt)) : '';
+    return first > week ? first : week;
+}
+
+function SinceDate({ data, closedThrough }: { data: KardexRead; closedThrough: string }) {
     const { since } = view$.use();
-    const options = useMemo(() => presets(data.firstReadAt), [data.firstReadAt]);
-    const value = since || options[0].value;
+    const lastDownload = useRemembered('lastDownload');
+    const options = useMemo(() => presets(data.firstReadAt, lastDownload), [data.firstReadAt, lastDownload]);
+    const value = since || defaultSince(data.firstReadAt, lastDownload);
     const iso = fromLima(value);
     const { base } = useBaseRows();
     const byId = useMemo(() => (base ? new Map(base.rows.map((r) => [r.id, r])) : undefined), [base]);
-    const diffs = useMemo(() => (iso ? diffsFromChanges(data.changes, iso, byId) : []), [data.changes, iso, byId]);
+    const diffs = useMemo(() => (iso ? withClosing(diffsFromChanges(data.changes, iso, byId), closedThrough) : []), [data.changes, iso, byId, closedThrough]);
     const beforeHistory = !!data.firstReadAt && !!iso && iso < data.firstReadAt;
     return (
         <>
@@ -102,7 +125,7 @@ function SinceDate({ data }: { data: KardexRead }) {
                     más antigua, usa «Con mi Excel» y sube ese archivo.
                 </Notice>
             )}
-            <KardexAnalysis key={value} diffs={diffs} label={`desde el ${value.replace('T', ' ')}`} withSeen />
+            <KardexAnalysis key={`${value}|${closedThrough}`} diffs={diffs} label={`desde el ${value.replace('T', ' ')}`} withSeen />
         </>
     );
 }
@@ -128,7 +151,7 @@ async function readKardexFile(file: File) {
     return { kardex: k };
 }
 
-function WithExcel({ data }: { data: KardexRead }) {
+function WithExcel({ data, closedThrough }: { data: KardexRead; closedThrough: string }) {
     const { base, error: baseError } = useBaseRows();
     const [up, setUp] = useState<Uploaded | null>(lastUpload);
     const [state, setState] = useState<{ busy: boolean; error: string }>({ busy: false, error: '' });
@@ -148,6 +171,8 @@ function WithExcel({ data }: { data: KardexRead }) {
             const next = { name: file.name, rows: r.kardex.rows, downloadedAt: r.kardex.downloadedAt, skipped: r.kardex.skipped, comparison: null };
             lastUpload = next;
             setUp(next);
+            // «Desde una fecha» starts from here next time: this file is their last download.
+            if (next.downloadedAt) remember('lastDownload', next.downloadedAt.slice(0, 16));
             setState({ busy: false, error: '' });
         } catch (e) {
             setState({ busy: false, error: `No se pudo leer el archivo: ${e instanceof Error ? e.message : String(e)}` });
@@ -230,9 +255,15 @@ function WithExcel({ data }: { data: KardexRead }) {
             )}
             {up && !base && !baseError && <Hueco className="h-40 w-full" />}
             {comparison && up && (
+                <p className="mb-3 text-[12.5px] text-ink-2">
+                    <b>Nuevo</b>: está hoy en el kardex y no en tu Excel · <b>Borrado</b>: estaba en tu Excel y ya no está · <b>Cambió</b>: está en los dos pero
+                    con otro dato (cantidad, fecha, operación…).
+                </p>
+            )}
+            {comparison && up && (
                 <KardexAnalysis
-                    key={up.name + up.rows.length}
-                    diffs={comparison.diffs}
+                    key={`${up.name}|${up.rows.length}|${closedThrough}`}
+                    diffs={withClosing(comparison.diffs, closedThrough)}
                     label={`tu Excel${up.downloadedAt ? ` del ${up.downloadedAt.slice(0, 16).replace('T', ' ')}` : ''}`}
                     withSeen={false}
                 />
@@ -241,18 +272,57 @@ function WithExcel({ data }: { data: KardexRead }) {
     );
 }
 
+/** The month list for «mi último cierre»: the past months the kardex has, newest first. */
+function closingMonths(data: KardexRead | null): string[] {
+    const current = todayLima().slice(0, 7);
+    return (data?.months ?? [])
+        .map((m) => m.month)
+        .filter((m) => m < current)
+        .sort()
+        .reverse()
+        .slice(0, 24);
+}
+
+/** The last month the user closed: what they chose in this browser, else the month before today's. */
+export function useClosedThrough(): string {
+    return useRemembered('closedThrough') || previousMonth(todayLima());
+}
+
 export function ComparePanel({ data }: { data: KardexRead | null }) {
     const { mode } = view$.use();
+    const closedThrough = useClosedThrough();
+    const months = closingMonths(data);
+    if (!months.includes(closedThrough)) months.unshift(closedThrough);
     return (
         <Card
             className="mb-3.5"
             title="¿Qué cambió desde mi última descarga?"
             note="Compara el kardex de hoy contra una fecha o contra el Excel que descargaste"
         >
-            <div className="mb-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <Segmented options={MODES} value={mode} onChange={(m) => view$.set({ mode: m })} />
+                <label className="flex items-center gap-2 text-[13px] text-ink-2" title="Lo que cambie en este mes o antes cuenta como «mes cerrado»">
+                    Mi último cierre es
+                    <select
+                        value={closedThrough}
+                        onChange={(e) => remember('closedThrough', e.target.value)}
+                        className="rounded-[9px] border border-control bg-surface px-2.5 py-1.5 text-[13px]"
+                    >
+                        {[...new Set(months)].map((m) => (
+                            <option key={m} value={m}>
+                                {monthName(m)}
+                            </option>
+                        ))}
+                    </select>
+                </label>
             </div>
-            {!data ? <Hueco className="h-40 w-full" /> : mode === 'excel' ? <WithExcel data={data} /> : <SinceDate data={data} />}
+            {!data ? (
+                <Hueco className="h-40 w-full" />
+            ) : mode === 'excel' ? (
+                <WithExcel data={data} closedThrough={closedThrough} />
+            ) : (
+                <SinceDate data={data} closedThrough={closedThrough} />
+            )}
         </Card>
     );
 }

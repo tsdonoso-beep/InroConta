@@ -2,6 +2,8 @@
 // month got (the closings it moves), the products whose balance moved most, who and which kind of
 // operation changed things. And the late registrations: rows registered in a month after the one
 // of their operation, which need no history (the two dates are in every row).
+// Quantities are only added up PER PRODUCT: a kardex mixes gallons, kilos and units, and their
+// sum means nothing. Months, people and operations count movements, products and vouchers.
 import type { KardexDiff, KardexRow } from '../entities/Kardex.ts';
 
 const r4 = (x: number) => Math.round(x * 10000) / 10000;
@@ -31,10 +33,14 @@ function add(c: DiffCounts, d: KardexDiff) {
 export interface MonthImpact extends DiffCounts {
     month: string;
     closed: boolean;
+    /** Different products and vouchers touched. */
+    products: number;
+    vouchers: number;
 }
 export interface SkuImpact extends DiffCounts {
     sku: string;
     product: string;
+    unit: string;
     /** Net balance change: inDelta − outDelta. */
     net: number;
 }
@@ -44,7 +50,7 @@ export interface GroupImpact extends DiffCounts {
 }
 
 export interface KardexAnalysis {
-    totals: DiffCounts & { total: number; closed: number; closedMonths: number };
+    totals: { total: number; new: number; changed: number; deleted: number; closed: number; closedMonths: number; products: number; vouchers: number };
     months: MonthImpact[];
     /** The 15 products whose balance moved most (closed months only, if any). */
     skus: SkuImpact[];
@@ -65,28 +71,36 @@ function grouped(ds: KardexDiff[], name: (d: KardexDiff) => string): GroupImpact
 }
 
 export function analyzeKardex(ds: KardexDiff[]): KardexAnalysis {
-    const totals = { ...empty(), total: ds.length, closed: 0, closedMonths: 0 };
-    const months = new Map<string, MonthImpact>();
+    const totals = { total: ds.length, new: 0, changed: 0, deleted: 0, closed: 0, closedMonths: 0, products: 0, vouchers: 0 };
+    const months = new Map<string, MonthImpact & { p: Set<string>; v: Set<string> }>();
     for (const d of ds) {
-        add(totals, d);
+        if (d.kind === 'NUEVO') totals.new++;
+        else if (d.kind === 'ELIMINADO') totals.deleted++;
+        else totals.changed++;
         if (d.closedMonth) totals.closed++;
         const k = d.month || '(sin fecha)';
-        if (!months.has(k)) months.set(k, { ...empty(), month: k, closed: d.closedMonth });
-        add(months.get(k)!, d);
+        if (!months.has(k)) months.set(k, { ...empty(), month: k, closed: d.closedMonth, products: 0, vouchers: 0, p: new Set(), v: new Set() });
+        const m = months.get(k)!;
+        add(m, d);
+        m.p.add(d.sku);
+        m.v.add(d.voucher);
     }
+    totals.products = new Set(ds.map((d) => d.sku)).size;
+    totals.vouchers = new Set(ds.map((d) => d.voucher)).size;
     totals.closedMonths = [...months.values()].filter((m) => m.closed).length;
     const closed = ds.filter((d) => d.closedMonth);
     const skuSource = closed.length ? closed : ds;
     const skus = new Map<string, SkuImpact>();
     for (const d of skuSource) {
-        if (!skus.has(d.sku)) skus.set(d.sku, { ...empty(), sku: d.sku, product: d.product, net: 0 });
+        if (!skus.has(d.sku)) skus.set(d.sku, { ...empty(), sku: d.sku, product: d.product, unit: d.unit, net: 0 });
         const s = skus.get(d.sku)!;
         add(s, d);
         s.net = r4(s.inDelta - s.outDelta);
+        if (!s.unit && d.unit) s.unit = d.unit;
     }
     return {
         totals,
-        months: [...months.values()].sort((a, b) => b.month.localeCompare(a.month)),
+        months: [...months.values()].map(({ p, v, ...m }) => ({ ...m, products: p.size, vouchers: v.size })).sort((a, b) => b.month.localeCompare(a.month)),
         skus: [...skus.values()]
             .filter((s) => s.net !== 0 || s.unknownQty)
             .sort((a, b) => Math.abs(b.net) - Math.abs(a.net))

@@ -32,10 +32,8 @@ const KINDS: { value: KardexDiffKind | ''; label: string }[] = [
     { value: 'CAMBIO', label: 'Movimientos cambiados' },
     { value: 'ELIMINADO', label: 'Movimientos borrados' },
 ];
-const SCOPES: { value: 'closed' | 'all'; label: string }[] = [
-    { value: 'closed', label: 'Solo meses cerrados' },
-    { value: 'all', label: 'Todos' },
-];
+
+const plural = (n: number, one: string, many: string) => `${thousands(n)} ${n === 1 ? one : many}`;
 
 const deltaClass = (n: number | null) => (n == null ? 'text-ink-3' : n > 0 ? 'text-success-strong' : n < 0 ? 'text-danger-strong' : 'text-ink-3');
 
@@ -44,16 +42,19 @@ function Qty({ n }: { n: number | null }) {
 }
 
 function Impact({ d }: { d: KardexDiff }) {
+    const unit = d.unit ? <span className="text-ink-3"> {d.unit.toLowerCase()}</span> : null;
     return (
         <span className="block text-right text-[12.5px] whitespace-nowrap">
             {(d.inDelta ?? 1) !== 0 && (
                 <span className="block">
                     Ingreso <Qty n={d.inDelta} />
+                    {unit}
                 </span>
             )}
             {(d.outDelta ?? 1) !== 0 && (
                 <span className="block">
                     Salida <Qty n={d.outDelta} />
+                    {unit}
                 </span>
             )}
             {d.inDelta === 0 && d.outDelta === 0 && <span className="text-ink-3">sin cambio de cantidad</span>}
@@ -79,7 +80,7 @@ function DiffTable({ rows, withSeen }: { rows: KardexDiff[]; withSeen: boolean }
                         <th className={T.th}>Producto</th>
                         <th className={T.th}>Qué cambió</th>
                         <th className={T.thNum}>Impacto</th>
-                        <th className={T.th}>Responsable</th>
+                        <th className={T.th}>Registrado por</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -150,13 +151,14 @@ function SmallTable({ head, rows }: { head: string[]; rows: (string | number | R
 const SUB = 'mb-2 mt-5 text-[13px] font-bold text-ink-2';
 
 /**
- * `diffs`: the comparison. `label`: what was compared, for the file name and the titles
- * («desde el 25/10 10:00», «tu Excel del 02/11 14:28»). `withSeen`: show when each change was seen
- * (the robot's changes have it; an Excel comparison does not).
+ * `diffs`: the comparison (with «closedMonth» already as the user's last closing says). `label`:
+ * what was compared, for the file name and the empty message («desde el 25/10 10:00», «tu Excel del
+ * 02/11 14:28»). `withSeen`: show when each change was seen (the robot's have it; an Excel's not).
  */
 export function KardexAnalysis({ diffs, label, withSeen }: { diffs: KardexDiff[]; label: string; withSeen: boolean }) {
     const a = useMemo(() => analyzeKardex(diffs), [diffs]);
-    const [scope, setScope] = useState<'closed' | 'all'>(a.totals.closed ? 'closed' : 'all');
+    const t = a.totals;
+    const [scope, setScope] = useState<'closed' | 'all'>(t.closed ? 'closed' : 'all');
     const [kind, setKind] = useState<KardexDiffKind | ''>('');
     const [month, setMonth] = useState('');
     const [text, setText] = useState('');
@@ -172,27 +174,28 @@ export function KardexAnalysis({ diffs, label, withSeen }: { diffs: KardexDiff[]
         );
     }, [diffs, scope, kind, month, text]);
     const paged = usePaged(list, list, 25);
-    const t = a.totals;
+    const scopes: { value: 'closed' | 'all'; label: string }[] = [
+        { value: 'closed', label: `Meses cerrados (${thousands(t.closed)})` },
+        { value: 'all', label: `Todos (${thousands(t.total)})` },
+    ];
 
-    if (!diffs.length) return <Empty>No cambió nada del kardex en {label}.</Empty>;
+    if (!diffs.length) return <Empty>No cambió nada del kardex {label}.</Empty>;
     return (
         <>
             <KpiGrid>
                 <Kpi label="Movimientos que cambiaron" value={thousands(t.total)}>
                     <KpiNote>
-                        {thousands(t.new)} nuevos · {thousands(t.changed)} cambiados · {thousands(t.deleted)} borrados
+                        {plural(t.new, 'nuevo', 'nuevos')} · {plural(t.changed, 'cambiado', 'cambiados')} · {plural(t.deleted, 'borrado', 'borrados')}
                     </KpiNote>
                 </Kpi>
-                <Kpi label="En meses ya cerrados" value={thousands(t.closed)} risk={t.closed > 0}>
+                <Kpi label="En meses que ya cerraste" value={thousands(t.closed)} risk={t.closed > 0}>
                     <KpiNote>{t.closed ? `mueven el cierre de ${t.closedMonths} ${t.closedMonths === 1 ? 'mes' : 'meses'}` : 'ningún cierre se movió'}</KpiNote>
                 </Kpi>
-                <Kpi label="Ingresos" value={<Qty n={t.inDelta} />}>
-                    <KpiNote>unidades que entraron de más (+) o de menos (−)</KpiNote>
+                <Kpi label="Productos afectados" value={thousands(t.products)}>
+                    <KpiNote>cuánto cambió cada uno, abajo</KpiNote>
                 </Kpi>
-                <Kpi label="Salidas" value={<Qty n={t.outDelta} />}>
-                    <KpiNote>
-                        {t.unknownQty ? `${thousands(t.unknownQty)} cambios sin cantidad conocida` : 'unidades que salieron de más (+) o de menos (−)'}
-                    </KpiNote>
+                <Kpi label="Vales afectados" value={thousands(t.vouchers)}>
+                    <KpiNote>el detalle, movimiento por movimiento</KpiNote>
                 </Kpi>
             </KpiGrid>
 
@@ -205,15 +208,18 @@ export function KardexAnalysis({ diffs, label, withSeen }: { diffs: KardexDiff[]
                             <th className={T.thNum}>Nuevos</th>
                             <th className={T.thNum}>Cambiados</th>
                             <th className={T.thNum}>Borrados</th>
-                            <th className={T.thNum}>Ingresos</th>
-                            <th className={T.thNum}>Salidas</th>
+                            <th className={T.thNum}>Productos</th>
+                            <th className={T.thNum}>Vales</th>
                         </tr>
                     </thead>
                     <tbody>
                         {a.months.map((m) => (
                             <tr
                                 key={m.month}
-                                onClick={() => setMonth(month === m.month ? '' : m.month)}
+                                onClick={() => {
+                                    setMonth(month === m.month ? '' : m.month);
+                                    if (!m.closed) setScope('all');
+                                }}
                                 className={`${T.row} cursor-pointer hover:bg-surface-2 ${month === m.month ? 'bg-surface-2' : ''}`}
                             >
                                 <td className={`${T.td} font-semibold`}>
@@ -222,36 +228,35 @@ export function KardexAnalysis({ diffs, label, withSeen }: { diffs: KardexDiff[]
                                 <td className={T.tdNum}>{m.new || ''}</td>
                                 <td className={T.tdNum}>{m.changed || ''}</td>
                                 <td className={T.tdNum}>{m.deleted || ''}</td>
-                                <td className={T.tdNum}>
-                                    <Qty n={m.inDelta} />
-                                </td>
-                                <td className={T.tdNum}>
-                                    <Qty n={m.outDelta} />
-                                </td>
+                                <td className={T.tdNum}>{m.products}</td>
+                                <td className={T.tdNum}>{m.vouchers}</td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
 
-            <div className="grid gap-x-6 lg:grid-cols-3">
+            <div className="grid gap-x-6 lg:grid-cols-[3fr_2fr_2fr]">
                 <div>
-                    <div className={SUB}>Productos cuyo saldo más se movió{t.closed ? ' (meses cerrados)' : ''}</div>
-                    <SmallTable head={['Producto', 'Saldo']} rows={a.skus.map((s) => [`${s.product || s.sku} (${s.sku})`, <Qty key="q" n={s.net} />])} />
+                    <div className={SUB}>Productos cuyo saldo más cambió{t.closed ? ' (meses cerrados)' : ''}</div>
+                    <SmallTable
+                        head={['Producto', 'Unidad', 'Saldo']}
+                        rows={a.skus.map((x) => [`${x.product || x.sku} (${x.sku})`, x.unit.toLowerCase() || '—', <Qty key="q" n={x.net} />])}
+                    />
                 </div>
                 <div>
-                    <div className={SUB}>Por responsable</div>
-                    <SmallTable head={['Responsable', 'Cambios']} rows={a.responsibles.slice(0, 10).map((g) => [g.name, g.total])} />
+                    <div className={SUB}>Por quién registró</div>
+                    <SmallTable head={['Registrado por', 'Movimientos']} rows={a.responsibles.slice(0, 10).map((g) => [g.name, g.total])} />
                 </div>
                 <div>
                     <div className={SUB}>Por tipo de operación</div>
-                    <SmallTable head={['Operación', 'Cambios']} rows={a.operations.slice(0, 10).map((g) => [g.name, g.total])} />
+                    <SmallTable head={['Operación', 'Movimientos']} rows={a.operations.slice(0, 10).map((g) => [g.name, g.total])} />
                 </div>
             </div>
 
             <div className={SUB}>Movimiento por movimiento</div>
             <FilterRow>
-                <Segmented options={SCOPES} value={scope} onChange={setScope} />
+                <Segmented options={scopes} value={scope} onChange={setScope} />
                 <Select label="Tipo de cambio" value={kind} onChange={(v) => setKind(v as KardexDiffKind | '')}>
                     {KINDS.map((k) => (
                         <option key={k.value} value={k.value}>
@@ -267,7 +272,7 @@ export function KardexAnalysis({ diffs, label, withSeen }: { diffs: KardexDiff[]
                         </option>
                     ))}
                 </Select>
-                <SearchBox value={text} onChange={setText} placeholder="Vale, producto, código, responsable…" />
+                <SearchBox value={text} onChange={setText} placeholder="Vale, producto, código, quién registró…" />
                 <Button
                     variant="secondary"
                     disabled={busy}

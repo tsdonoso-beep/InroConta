@@ -46,6 +46,7 @@ function diffOf(kind: KardexDiff['kind'], then: KardexRow | null, now: KardexRow
         operation: plain(r.operation),
         responsible: r.responsible,
         project: r.project,
+        unit: r.unit,
         fields: then && now ? fieldsBetween(then, now) : [],
         inDelta: (now?.inQty ?? 0) - (then?.inQty ?? 0),
         outDelta: (now?.outQty ?? 0) - (then?.outQty ?? 0),
@@ -179,6 +180,7 @@ export function diffsFromChanges(changes: KardexChange[], since: string, rows?: 
             operation: ref.operation || now?.operation || '',
             responsible: ref.responsible,
             project: ref.project,
+            unit: now?.unit ?? '',
             fields: [],
             inDelta: null,
             outDelta: null,
@@ -208,4 +210,19 @@ export function diffsFromChanges(changes: KardexChange[], since: string, rows?: 
         out.push(base);
     }
     return sortDiffs(out);
+}
+
+/**
+ * «Mes cerrado» as Contabilidad means it: a month up to the last one they closed (`through`, yyyy-mm),
+ * not just any past month: on the 3rd, October may still be open. Re-marks each item.
+ */
+export function withClosing<T extends { month: string; closedMonth: boolean }>(items: T[], through: string): T[] {
+    return items.map((x) => ({ ...x, closedMonth: !!x.month && /^\d{4}-\d{2}$/.test(through) && x.month <= through }));
+}
+
+/** The month before today's (yyyy-mm): the default last closing. */
+export function previousMonth(today: string): string {
+    const y = Number(today.slice(0, 4)),
+        m = Number(today.slice(5, 7));
+    return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }

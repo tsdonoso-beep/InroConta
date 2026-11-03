@@ -6,8 +6,8 @@
 // reads the whole kardex twice a day and notes every new, changed or deleted movement (migration
 // v2 016). On top: the comparison since a date or against an uploaded Excel (compare-panel.tsx),
 // the months and the late registrations (late-card.tsx). Only the numbers wait for the base.
-import { useMemo } from 'react';
-import { kardexKpis, postClosingByMonth, type KardexKpis, type KardexMonth } from '../../../modules/kardex/application/views.ts';
+import { useMemo, useState } from 'react';
+import { kardexKpis, postClosingByMonth, withClosing, type KardexKpis, type KardexMonth } from '../../../modules/kardex/application/views.ts';
 import { Empty, Notice, SectionTitle, T } from '../../../shared/ui/bits.tsx';
 import { Card, Chip, Kpi, KpiNote } from '../../../shared/ui/card.tsx';
 import { dayTime, thousands } from '../../../shared/ui/format.ts';
@@ -15,16 +15,14 @@ import { Hueco } from '../../../shared/ui/hueco.tsx';
 import { KpiGrid } from '../_comprobantes/kpi-cards.tsx';
 import { kardexStore } from '../_lib/stores.ts';
 import { monthName } from './analysis.tsx';
-import { ComparePanel } from './compare-panel.tsx';
+import { ComparePanel, useClosedThrough } from './compare-panel.tsx';
 import { LateCard } from './late-card.tsx';
-
-const qty = (n: number) => (Math.abs(n) >= 1000 ? thousands(n) : String(Math.round(n * 100) / 100));
 
 function KardexKpiCards({ k, lastReadAt, firstReadAt }: { k: KardexKpis | null; lastReadAt: string | null; firstReadAt: string }) {
     const since = firstReadAt ? `desde el ${dayTime(firstReadAt)}` : 'desde la primera lectura';
     return (
         <KpiGrid>
-            <Kpi label="Cambios en meses cerrados" value={k && thousands(k.closedChanges)} risk={!!k && k.closedChanges > 0}>
+            <Kpi label="Cambios en meses que ya cerraste" value={k && thousands(k.closedChanges)} risk={!!k && k.closedChanges > 0}>
                 {k && (
                     <KpiNote>
                         {k.closedChanges
@@ -47,7 +45,9 @@ function KardexKpiCards({ k, lastReadAt, firstReadAt }: { k: KardexKpis | null; 
 }
 
 function MonthsTable({ months, post }: { months: KardexMonth[]; post: Map<string, number> }) {
+    const [all, setAll] = useState(false);
     if (!months.length) return <Empty>Todavía no hay movimientos del kardex en la base.</Empty>;
+    const shown = all ? months : months.slice(0, 12);
     return (
         <div className="overflow-x-auto">
             <table className={T.table}>
@@ -56,22 +56,18 @@ function MonthsTable({ months, post }: { months: KardexMonth[]; post: Map<string
                         <th className={T.th}>Mes</th>
                         <th className={T.thNum}>Movimientos</th>
                         <th className={T.thNum}>Vales</th>
-                        <th className={T.thNum}>Ingresos</th>
-                        <th className={T.thNum}>Salidas</th>
                         <th className={T.thNum}>Anulados</th>
                         <th className={T.thNum}>Cambios después del cierre</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {months.map((m) => {
+                    {shown.map((m) => {
                         const n = post.get(m.month) ?? 0;
                         return (
                             <tr key={m.month} className={T.row}>
                                 <td className={`${T.td} font-semibold`}>{monthName(m.month)}</td>
                                 <td className={T.tdNum}>{thousands(m.movements)}</td>
                                 <td className={T.tdNum}>{thousands(m.vouchers)}</td>
-                                <td className={T.tdNum}>{qty(m.inQty)}</td>
-                                <td className={T.tdNum}>{qty(m.outQty)}</td>
                                 <td className={T.tdNum}>{m.voided ? thousands(m.voided) : ''}</td>
                                 <td className={T.tdNum}>{n ? <Chip tone="danger">{thousands(n)}</Chip> : <span className="text-ink-3">—</span>}</td>
                             </tr>
@@ -79,13 +75,23 @@ function MonthsTable({ months, post }: { months: KardexMonth[]; post: Map<string
                     })}
                 </tbody>
             </table>
+            {months.length > 12 && (
+                <button type="button" className="mt-2 text-[13px] font-semibold text-primary" onClick={() => setAll(!all)}>
+                    {all ? 'Ver menos' : `Ver los ${months.length} meses`}
+                </button>
+            )}
         </div>
     );
 }
 
 export function KardexView() {
     const { data, error } = kardexStore.use();
-    const v = useMemo(() => (data ? { k: kardexKpis(data.months, data.changes), post: postClosingByMonth(data.changes) } : null), [data]);
+    const closedThrough = useClosedThrough();
+    const v = useMemo(() => {
+        if (!data) return null;
+        const changes = withClosing(data.changes, closedThrough);
+        return { k: kardexKpis(data.months, changes), post: postClosingByMonth(changes) };
+    }, [data, closedThrough]);
     const empty = !!data && !data.months.length && !data.lastReadAt;
 
     return (
@@ -106,7 +112,7 @@ export function KardexView() {
                     <Card
                         className="mb-3.5"
                         title="Por mes de operación"
-                        note="Lo que tiene hoy el kardex · los cambios después del cierre, desde que el robot lo lee"
+                        note="Lo que tiene hoy el kardex · «cambios después del cierre»: en meses hasta tu último cierre, desde que el robot lo lee"
                     >
                         {v && data ? <MonthsTable months={data.months} post={v.post} /> : <Hueco className="h-40 w-full" />}
                     </Card>

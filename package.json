@@ -68,10 +68,11 @@
     "react": "19.3.0",
     "react-day-picker": "^10.0.2",
     "react-dom": "19.3.0",
+    "read-excel-file": "9.3.12",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
     "ubigeo-peru": "^2.0.2",
-    "write-excel-file": "^4.1.1"
+    "write-excel-file": "4.1.1"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",

@@ -125,6 +125,11 @@ export interface CambioKardex {
         producto: string;
         proyecto: string;
         responsable: string;
+        /** Desde el 03/11/2026, para medir cuánto movió el cambio (las anotadas antes no los traen). */
+        operacion?: string;
+        fechaRegistro?: string | null;
+        ingreso?: number | null;
+        salida?: number | null;
     };
 }
 
@@ -162,6 +167,10 @@ export function diferenciasKardex(
         producto: m.producto,
         proyecto: m.proyecto,
         responsable: m.responsable,
+        operacion: m.operacion,
+        fechaRegistro: m.fechaRegistro,
+        ingreso: m.ingreso,
+        salida: m.salida,
     });
     const guardar: MovimientoKardex[] = [];
     const cambios: CambioKardex[] = [];

@@ -1,6 +1,13 @@
 // The full kardex and what changed from one reading to the next (src/shared/lib/kardex/movimientos.ts).
 import { describe, expect, it } from 'vitest';
-import { diferenciasKardex, movimientoDeFila, movimientosKardex, resumenPorMes, type MovimientoKardex } from '../../../src/shared/lib/kardex/movimientos.ts';
+import {
+    diferenciasKardex,
+    esLecturaMasiva,
+    movimientoDeFila,
+    movimientosKardex,
+    resumenPorMes,
+    type MovimientoKardex,
+} from '../../../src/shared/lib/kardex/movimientos.ts';
 
 const CAB = [
     'ID',
@@ -152,6 +159,17 @@ describe('resumenPorMes', () => {
         ).toEqual([
             { mes: '2026-10', movimientos: 1, vales: 1, ingresos: 0, salidas: 2, anulados: 0 },
             { mes: '2026-09', movimientos: 3, vales: 2, ingresos: 10.5, salidas: 4, anulados: 1 },
+        ]);
+    });
+});
+
+describe('esLecturaMasiva', () => {
+    it('is a restart, not Almacén, when more than 30 % of the kardex and more than 200 rows «changed»', () => {
+        expect([esLecturaMasiva(12_235, 12_220), esLecturaMasiva(11, 12_220), esLecturaMasiva(150, 300), esLecturaMasiva(4000, 12_000)]).toEqual([
+            true,
+            false,
+            false,
+            true,
         ]);
     });
 });

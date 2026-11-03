@@ -193,6 +193,17 @@ export function diferenciasKardex(
     return { guardar, borrar, cambios };
 }
 
+// ════════════════════════════════════════════════════════════════
+// Lecturas masivas: un arranque, no cambios de verdad
+
+/**
+ * Si una lectura «cambia» tanto del kardex que no puede ser trabajo de Almacén: más del 30 % de los
+ * movimientos y más de 200. Pasó el 29-30/10/2026: la segunda lectura marcó las ~12 000 filas (dos
+ * lecturas a la vez, o una primera carga que se cortó). Esa lectura se toma como nueva foto de
+ * partida: guarda, pero no anota cambios.
+ */
+export const esLecturaMasiva = (cambios: number, movimientos: number) => cambios > 200 && cambios > movimientos * 0.3;
+
 /** Una fila de la base (kardex_movimiento) como movimiento, para comparar. */
 export function movimientoDeFila(r: Record<string, unknown>): MovimientoKardex {
     const s = (v: unknown) => (v == null ? '' : String(v));

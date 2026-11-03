@@ -154,7 +154,7 @@ if (pestanas[PESTANA_KARDEX]?.length) {
         resumen.carga.KARDEX = r;
         if (DEBUG) writeFileSync(join(SALIDA, 'kardex-cambios.json'), JSON.stringify(cambiosDetalle, null, 1));
         console.log(
-            `· KARDEX: ${r.filas} movimientos (había ${r.habia}): ${r.nuevos} nuevos, ${r.cambiados} cambiados, ${r.borrados} borrados · ${r.cambios} cambios, ${r.enMesesCerrados} en meses ya cerrados${r.sinId ? ` · ${r.sinId} filas sin ID` : ''}${r.completa ? '' : ' ⚠ llegaron menos de la mitad: no se borró nada'}${DEBUG ? ' (DEBUG: no se guardó)' : ''}`,
+            `· KARDEX: ${r.filas} movimientos (había ${r.habia}): ${r.nuevos} nuevos, ${r.cambiados} cambiados, ${r.borrados} borrados · ${r.cambios} cambios, ${r.enMesesCerrados} en meses ya cerrados${r.sinId ? ` · ${r.sinId} filas sin ID` : ''}${r.completa ? '' : ' ⚠ llegaron menos de la mitad: no se borró nada'}${r.nuevaFoto ? ' ⚠ lectura masiva: tomada como nueva foto, sin anotar cambios' : ''}${r.limpiados ? ` · ${r.limpiados} cambios falsos borrados` : ''}${r.ocupado ? ' ⚠ otra lectura en curso: no se comparó' : ''}${DEBUG ? ' (DEBUG: no se guardó)' : ''}`,
         );
     } catch (e) {
         resumen.carga.KARDEX = { error: e instanceof Error ? e.message : String(e) };

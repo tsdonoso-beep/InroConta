@@ -1,0 +1,126 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+    diferenciasConcar,
+    enlazar,
+    heredarEnlace,
+    lineaDeFila,
+    periodoDeTabla,
+    tiposSunat,
+    type FilaConcar,
+    type LineaConcar,
+} from '../../../src/shared/lib/concar/registro.ts';
+
+// TAGP 06 as CONCAR has it: the SUNAT code closes the description, padded with spaces.
+const TIPOS = tiposSunat([
+    { TCLAVE: 'FT', TDESCRI: 'FACTURA                                                   01' },
+    { TCLAVE: 'RL', TDESCRI: 'RESUMEN DE LIQUI. ADUANAS                                 50' },
+    { TCLAVE: 'BP', TDESCRI: 'BOLETA PAGO SUNAT' },
+    { TCLAVE: 'VR', TDESCRI: 'VARIOS                                                      ' },
+]);
+
+const fila = (o: Partial<FilaConcar> = {}): FilaConcar => ({
+    VT_SUBDIA: '11  ',
+    VT_COMPRO: '080001',
+    VT_CSECUE: '0002',
+    VT_TIPDOC: 'FT',
+    VT_SERDOC: 'f015                ',
+    VT_NUMDOC: '000475',
+    VT_CODANE: '20304293111       ',
+    VT_RUC: '20304293111',
+    VT_CODMON: 'MN',
+    VT_MNTOTAL: 1480.01,
+    VT_USIMPOR: 435.3,
+    VT_MNAFEC: 1254.25,
+    VT_MNINAF: 0,
+    VT_MNIGV: 225.76,
+    VT_ISC: 0,
+    VT_OTTRIB: 0,
+    VT_MNICBPE: 0,
+    VT_MNBAIMR: 0,
+    VT_MNIGVR: 0,
+    VT_USAFEC: 368.9,
+    VT_USINAF: 0,
+    VT_USIGV: 66.4,
+    VT_USISC: 0,
+    VT_USOTTR: 0,
+    VT_USICBPE: 0,
+    VT_USBAIMR: 0,
+    VT_USIGVR: 0,
+    ...o,
+});
+
+const COMP = { id: 'c1', emisor_ruc: '20304293111', tipo: '01', serie: 'F015', numero: '475', moneda: 'PEN', total: 1480 };
+
+describe('CONCAR purchase register', () => {
+    it('reads the SUNAT code from TAGP and skips the documents without one', () => {
+        expect(TIPOS.get('FT')).toBe('01');
+        expect(TIPOS.get('RL')).toBe('50');
+        expect(TIPOS.has('BP')).toBe(false);
+        expect(TIPOS.has('VR')).toBe(false);
+    });
+
+    it('takes the month from the table name', () => {
+        expect(periodoDeTabla('CT0006COMP2608')).toBe(202608);
+        expect(() => periodoDeTabla('CT0006COMC26')).toThrow();
+    });
+
+    it('builds the line with the registro_compras key and the amount in the document currency', () => {
+        const l = lineaDeFila(fila(), 202608, TIPOS);
+        expect(l.id).toBe('2608|11|080001|0002|FT|f015|000475|20304293111');
+        expect([l.asiento, l.llave, l.moneda, l.total]).toEqual(['11-080001', '20304293111|01|F015|475', 'PEN', 1480.01]);
+        const sinPartes = { VT_MNAFEC: 0, VT_MNIGV: 0, VT_USAFEC: 0, VT_USIGV: 0 };
+        const usd = lineaDeFila(fila({ ...sinPartes, VT_CODMON: 'US', VT_MNTOTAL: 289, VT_USIMPOR: 85 }), 202608, TIPOS);
+        expect([usd.moneda, usd.total]).toEqual(['USD', 85]);
+        expect(lineaDeFila(fila({ VT_TIPDOC: 'BP' }), 202608, TIPOS).llave).toBe('20304293111|BP|F015|475');
+    });
+
+    it('adds the parts when CONCAR keeps only the IGV as the total (VT_CAL 1)', () => {
+        const l = lineaDeFila(fila({ VT_MNTOTAL: 8.17, VT_MNAFEC: 45.39, VT_MNIGV: 8.17 }), 202605, TIPOS);
+        expect(l.total).toBe(53.56);
+    });
+
+    it('links each line to its comprobante and keeps the amount difference, without sign', () => {
+        const ls = [lineaDeFila(fila(), 202608, TIPOS), lineaDeFila(fila({ VT_NUMDOC: '476' }), 202608, TIPOS)];
+        enlazar(ls, [COMP]);
+        expect([ls[0].comprobanteId, ls[0].diferencia]).toEqual(['c1', 0.01]);
+        expect([ls[1].comprobanteId, ls[1].diferencia]).toEqual([null, null]);
+        const nota = lineaDeFila(fila({ VT_MNAFEC: -1360, VT_MNIGV: -244.8 }), 202601, TIPOS);
+        enlazar([nota], [{ ...COMP, total: 1604.8 }]);
+        expect([nota.total, nota.diferencia]).toEqual([-1604.8, 0]);
+    });
+
+    it('keeps the link of the lines CONCAR did not change and returns the rest to link', () => {
+        const ya = { ...lineaDeFila(fila(), 202608, TIPOS), comprobanteId: 'c1', diferencia: 0.01 };
+        const antes = new Map<string, LineaConcar>([[ya.id, ya]]);
+        const igual = lineaDeFila(fila(), 202608, TIPOS);
+        const otra = lineaDeFila(fila({ VT_NUMDOC: '476' }), 202608, TIPOS);
+        expect(heredarEnlace([igual, otra], antes)).toEqual([otra]);
+        expect([igual.comprobanteId, igual.diferencia]).toEqual(['c1', 0.01]);
+        const cambiada = { ...lineaDeFila(fila(), 202608, TIPOS), total: 1500 };
+        expect(heredarEnlace([cambiada], antes)).toEqual([cambiada]);
+    });
+
+    it('logs only what changed in CONCAR; deletions only in the months read', () => {
+        const a = lineaDeFila(fila(), 202608, TIPOS);
+        const b = lineaDeFila(fila({ VT_NUMDOC: '476' }), 202608, TIPOS);
+        const viejo = lineaDeFila(fila({ VT_NUMDOC: '9' }), 202601, TIPOS);
+        const antes = new Map<string, LineaConcar>([a, b, viejo].map((l) => [l.id, l]));
+        const cambiada = { ...a, total: 1500 };
+        const enlazada = { ...lineaDeFila(fila({ VT_NUMDOC: '9' }), 202601, TIPOS), comprobanteId: 'c9' };
+        const nueva = lineaDeFila(fila({ VT_NUMDOC: '477' }), 202608, TIPOS);
+        const d = diferenciasConcar(antes, [cambiada, enlazada, nueva], new Set([202608]));
+        expect(d.guardar.map((l) => l.id)).toEqual([cambiada.id, enlazada.id, nueva.id]);
+        expect(d.borrar).toEqual([b.id]);
+        expect(d.cambios.map((c) => [c.tipo, c.campo])).toEqual([
+            ['CAMBIO', 'total'],
+            ['NUEVO', null],
+            ['ELIMINADO', null],
+        ]);
+    });
+
+    it('does not fill the change log on the first load', () => {
+        const d = diferenciasConcar(new Map(), [lineaDeFila(fila(), 202608, TIPOS)], new Set([202608]));
+        expect([d.guardar.length, d.cambios.length]).toEqual([1, 0]);
+    });
+});

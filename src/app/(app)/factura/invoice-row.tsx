@@ -3,7 +3,7 @@
 // One invoice found by Buscar factura: date, number, party, total, OC and its files; a click
 // opens its detail. The row of buscarFacturas (VistaEjecutivaPagina.html).
 import type { MouseEvent } from 'react';
-import type { Doc } from '../../../modules/comprobantes/application/views.ts';
+import { concarDiffers, type Doc } from '../../../modules/comprobantes/application/views.ts';
 import { Chip } from '../../../shared/ui/card.tsx';
 import { driveFile, money, monthLabel } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
@@ -72,7 +72,7 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                     <div className={SUB}>
                         {KIND_NAME[d.kind]} · {d.origin === 'venta' ? 'emitida' : 'recibida'}
                     </div>
-                    <ConcarMark d={d} />
+                    {!concarDiffers(d) && <ConcarMark d={d} />}
                     {(d.plate || d.fuel) && (
                         <div className="mt-1 flex flex-wrap gap-1">
                             {d.plate ? (
@@ -100,6 +100,12 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                 <div className={`text-right font-bold whitespace-nowrap tabular-nums ${d.total < 0 ? 'text-danger' : ''}`}>{money(d.total, d.currency)}</div>
                 <div className="max-lg:hidden">{d.oc ? <Chip tone="info">OC {d.oc}</Chip> : <span className="text-xs text-ink-3">sin OC</span>}</div>
                 <Files d={d} />
+                {/* Both amounts and the difference need the row's width, not the number's column. */}
+                {concarDiffers(d) && (
+                    <div className="col-span-full lg:col-start-2">
+                        <ConcarMark d={d} />
+                    </div>
+                )}
             </div>
             {open && <InvoiceDetail d={d} idx={idx} />}
         </>

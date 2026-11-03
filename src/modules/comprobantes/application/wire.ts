@@ -55,6 +55,7 @@ export function encodeDocs(s: DocsSnapshot): WireDocs {
             // Last, so a row of the version before still reads (without plate, not fuel).
             code(d.plate),
             d.fuel ? 1 : 0,
+            code(d.fuelItem),
         ];
     });
     return { v: 1, lines: s.lines, readAt: s.readAt, dict, rows };
@@ -76,7 +77,8 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
             detractionProof = { ...p, deposited: r[i++] };
         }
         const plate = t(r[i++] ?? null);
-        const fuel = r[i] === 1;
+        const fuel = r[i++] === 1;
+        const fuelItem = t(r[i] ?? null);
         return {
             ...text,
             origin: text.origin as Origin,
@@ -92,6 +94,7 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
             detractionProof,
             plate,
             fuel,
+            fuelItem,
         } satisfies Doc;
     });
     return { docs, lines: w.lines, readAt: w.readAt };

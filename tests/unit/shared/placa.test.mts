@@ -56,13 +56,25 @@ describe('leerComprobanteXml: the plate', () => {
 });
 
 describe('esCombustible', () => {
-    it('is fuel by the gallon or by what it says', () => {
-        expect([
-            esCombustible('X', 'GLL'),
-            esCombustible('Diésel B5 S50'),
-            esCombustible('GASOHOL 95 PLUS'),
-            esCombustible('GLP'),
-            esCombustible('TONER HP', 'NIU'),
-        ]).toEqual([true, true, true, true, false]);
+    it('is fuel by what the item says', () => {
+        expect(['Diésel B5 S50', 'GASOHOL 95 PLUS', 'GASOLINA 90', 'DB5 UV', 'PETROLEO D2', 'GNV', 'GLP VEHICULAR', 'COMBUSTIBLE'].map(esCombustible)).toEqual(
+            Array(8).fill(true),
+        );
+    });
+    it('is not fuel by the unit, by short codes nor by words that mean something else (04/11/2026)', () => {
+        expect(
+            [
+                'PINTURA ESMALTE BLANCO', // sold in gallons
+                'CAMARA D2 CON TRIPODE',
+                'GARANTIA PREMIUM 24 MESES',
+                'IMPRESORA REGULAR 10 PPM',
+                'BALON DE GLP 10 KG',
+                'DERIVADOS DEL PETROLEO',
+                'PLANCHA INCOMBUSTIBLE',
+                'MATERIAL NO COMBUSTIBLE',
+                'GRUPO ELECTROGENO DIESEL 20 KW',
+                'TONER HP',
+            ].map(esCombustible),
+        ).toEqual(Array(10).fill(false));
     });
 });

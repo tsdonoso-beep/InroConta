@@ -124,4 +124,17 @@ describe('documentsFromLines: plate and fuel', () => {
         const [other] = documentsFromLines([line({ numero: '8', descripcion: 'TONER' })]);
         expect([other.plate, other.fuel]).toEqual(['', false]);
     });
+    it('says which item made it fuel, and never calls a sale or a can of paint fuel', () => {
+        const [d] = documentsFromLines([line({ descripcion: 'DIESEL B5 S50' })]);
+        expect([d.fuel, d.fuelItem]).toEqual([true, 'DIESEL B5 S50']);
+        const [sale] = documentsFromLines([line({ origen: 'EMITIDO', descripcion: 'DIESEL B5 S50' })]);
+        const [paint] = documentsFromLines([line({ numero: '9', descripcion: 'PINTURA ESMALTE', unidad: 'GLL' })]);
+        expect([sale.fuel, paint.fuel]).toEqual([false, false]);
+    });
+    it('calls a SIRE type 50 a DUA, not «another» document', () => {
+        const [dua] = documentsFromLines([
+            line({ tipoComprobante: '50', serie: '118', numero: '33166', proveedorRuc: '69099550', proveedorNombre: 'TROTEC LASER GMBH' }),
+        ]);
+        expect([dua.kind, dua.number, dua.ruc]).toEqual(['U', '118-33166', '69099550']);
+    });
 });

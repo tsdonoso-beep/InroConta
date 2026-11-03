@@ -11,7 +11,7 @@ import type { RucIndex } from '../_lib/stores.ts';
 import { GoodTaxpayerMark } from '../_ruc/taxpayer-card.tsx';
 import { InvoiceDetail } from './invoice-detail.tsx';
 
-const KIND_NAME = { F: 'Factura', B: 'Boleta', C: 'Nota de crédito', D: 'Nota de débito', O: 'Comprobante' } as const;
+const KIND_NAME = { F: 'Factura', B: 'Boleta', C: 'Nota de crédito', D: 'Nota de débito', U: 'DUA de importación', O: 'Comprobante' } as const;
 
 // On a phone only number, party, total and files stay (the old 980 px rule).
 const GRID =
@@ -68,15 +68,16 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                 <div className="text-[13px] text-ink-2 max-lg:hidden">{d.issuedOn || monthLabel(d.period)}</div>
                 <div>
                     <div className="font-bold tabular-nums">{d.number}</div>
-                    <div className={SUB}>
-                        {KIND_NAME[d.kind]} · {d.origin === 'venta' ? 'emitida' : 'recibida'}
-                    </div>
+                    <div className={SUB}>{d.kind === 'U' ? KIND_NAME.U : `${KIND_NAME[d.kind]} · ${d.origin === 'venta' ? 'emitida' : 'recibida'}`}</div>
                     {(d.plate || d.fuel) && (
                         <div className="mt-1 flex flex-wrap gap-1">
                             {d.plate ? (
                                 <Chip tone="info">Placa {d.plate}</Chip>
                             ) : (
-                                <Chip tone="danger" title="Sin la placa del vehículo, el combustible no sustenta gasto ni crédito fiscal">
+                                <Chip
+                                    tone="danger"
+                                    title={`Sin la placa del vehículo, el combustible no sustenta gasto ni crédito fiscal. Es combustible por: «${d.fuelItem}»`}
+                                >
                                     Combustible sin placa
                                 </Chip>
                             )}
@@ -86,7 +87,7 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                 <div className="min-w-0">
                     <div className="truncate text-[13.5px] font-semibold">{d.name || d.ruc}</div>
                     <div className={SUB}>
-                        {d.ruc}
+                        {d.kind === 'U' ? `Exportador del exterior · doc. ${d.ruc}` : d.ruc}
                         {idx.card(d.ruc)?.goodTaxpayer && (
                             <>
                                 {' · '}

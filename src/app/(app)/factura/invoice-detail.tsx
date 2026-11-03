@@ -84,6 +84,8 @@ export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
                 </div>
             </div>
         );
+    // A document without XML (a DUA, or one the robot has not downloaded) comes with one empty line: not an item.
+    const lines = r.lines.filter((l) => l.description.trim() || l.amount);
     return (
         <div className={box}>
             <div className="mb-3 flex flex-wrap items-center gap-x-[22px] gap-y-2 text-[12.5px] text-ink-2">
@@ -104,32 +106,42 @@ export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
                 {d.oc && d.ocLegajo && <Chip tone={/^Completo/.test(d.ocLegajo) ? 'ok' : 'warn'}>{d.ocLegajo}</Chip>}
                 {d.oc && d.ocFolder && <DriveLink href={driveFolder(d.ocFolder)}>Carpeta de la OC ↗</DriveLink>}
             </div>
-            <div className="overflow-x-auto">
-                <table className={T.table}>
-                    <thead>
-                        <tr className={T.headRow}>
-                            <th className={T.th}>Producto o servicio</th>
-                            <th className={T.thNum}>Cantidad</th>
-                            <th className={T.thNum}>Precio unitario</th>
-                            <th className={T.thNum}>Importe</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {r.lines.map((l, i) => (
-                            <tr key={i} className={T.row}>
-                                <td className={T.td}>{l.description}</td>
-                                <td className={T.tdNum}>
-                                    {l.quantity} {l.unit}
-                                </td>
-                                <td className={T.tdNum}>{money(l.unitPrice, d.currency)}</td>
-                                <td className={T.tdNum}>
-                                    <b>{money(l.amount, d.currency)}</b>
-                                </td>
+            {lines.length ? (
+                <div className="overflow-x-auto">
+                    <table className={T.table}>
+                        <thead>
+                            <tr className={T.headRow}>
+                                <th className={T.th}>Producto o servicio</th>
+                                <th className={T.thNum}>Cantidad</th>
+                                <th className={T.thNum}>Precio unitario</th>
+                                <th className={T.thNum}>Importe</th>
                             </tr>
-                        ))}
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            {lines.map((l, i) => (
+                                <tr key={i} className={T.row}>
+                                    <td className={T.td}>{l.description}</td>
+                                    <td className={T.tdNum}>
+                                        {l.quantity} {l.unit}
+                                    </td>
+                                    <td className={T.tdNum}>{money(l.unitPrice, d.currency)}</td>
+                                    <td className={T.tdNum}>
+                                        <b>{money(l.amount, d.currency)}</b>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            ) : (
+                <p className="text-[13px] text-ink-2">
+                    {d.kind === 'U'
+                        ? 'Es una DUA (declaración de importación), no una factura: SUNAT no trae el detalle de productos. Lo importado está en la DAM y en la carpeta de COMEX de la OC; el nombre es el del exportador del exterior.'
+                        : d.xml
+                          ? 'El XML de este comprobante no trae líneas de detalle.'
+                          : 'Todavía no hay detalle: el robot aún no bajó el XML de este comprobante (está en el registro de compras de SUNAT).'}
+                </p>
+            )}
         </div>
     );
 }

@@ -9,6 +9,7 @@ export const KIND: Record<DocKind, { label: string; fill: string; stroke: string
     B: { label: 'Boletas', fill: 'fill-primary', stroke: 'stroke-primary', bg: 'bg-primary' },
     C: { label: 'Notas de crédito', fill: 'fill-danger', stroke: 'stroke-danger', bg: 'bg-danger' },
     D: { label: 'Notas de débito', fill: 'fill-warning', stroke: 'stroke-warning', bg: 'bg-warning' },
+    U: { label: 'DUA (importación)', fill: 'fill-ink-2', stroke: 'stroke-ink-2', bg: 'bg-ink-2' },
     O: { label: 'Otros', fill: 'fill-ink-3', stroke: 'stroke-ink-3', bg: 'bg-ink-3' },
 };
 

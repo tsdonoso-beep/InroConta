@@ -1,8 +1,8 @@
 // A comprobante (invoice, receipt, note) as the app shows it: one per document, not per item.
 
 export type Origin = 'compra' | 'venta' | 'otro';
-/** F factura · B boleta · C nota de crédito · D nota de débito · O otro. */
-export type DocKind = 'F' | 'B' | 'C' | 'D' | 'O';
+/** F factura · B boleta · C nota de crédito · D nota de débito · U DUA (importación, tipo 50) · O otro. */
+export type DocKind = 'F' | 'B' | 'C' | 'D' | 'U' | 'O';
 
 export interface DetractionProof {
     constancia: string;
@@ -46,8 +46,10 @@ export interface Doc {
     detractionProof: DetractionProof | null;
     /** The vehicle plate(s) the invoice names, without the dash («ABC123 / D4E567»); '' when none. */
     plate: string;
-    /** Some item is fuel (gallons, diesel, gasohol…): without a plate it does not support the expense. */
+    /** A purchase with a fuel item (diesel, gasohol…): without a plate it does not support the expense. */
     fuel: boolean;
+    /** That item's description, to show why it counts as fuel; '' when not fuel. */
+    fuelItem: string;
 }
 
 /** The documents of the book and when they were read. */
@@ -60,6 +62,9 @@ export interface DocsSnapshot {
 }
 
 export function kindOf(typeName: string): DocKind {
+    // The SIRE's type 50: a customs declaration of an import, not an invoice. Its «supplier» is the
+    // foreign exporter (an ID that is not a RUC) and its series is the customs office (118 = Callao).
+    if (/^(50|DUA)$/i.test(typeName.trim()) || /aduan/i.test(typeName)) return 'U';
     if (/cr[eé]dito/i.test(typeName)) return 'C';
     if (/d[eé]bito/i.test(typeName)) return 'D';
     if (/boleta/i.test(typeName)) return 'B';

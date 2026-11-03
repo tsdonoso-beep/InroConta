@@ -28,8 +28,10 @@ const keyOf = (f: FilaDetalleCpe) =>
 export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
     const seen = new Set<string>();
     const docs: Doc[] = [];
-    // A document is fuel if any of its lines is, not only the first one.
-    const fuel = new Set(rows.filter((f) => esCombustible(f.descripcion, f.unidad)).map(keyOf));
+    // A document is fuel if any of its lines is, not only the first one; only a purchase (a sale of
+    // INROPRIN is never «fuel without a plate»). The item that made it fuel goes with it, to show why.
+    const fuel = new Map<string, string>();
+    for (const f of rows) if (f.origen === 'RECIBIDO' && esCombustible(f.descripcion) && !fuel.has(keyOf(f))) fuel.set(keyOf(f), (f.descripcion ?? '').trim());
     for (const f of rows) {
         if (!f.proveedorRuc && !f.serie) continue;
         const typeName = nombreDeTipo(f.tipoComprobante);
@@ -81,6 +83,7 @@ export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
                     : null,
             plate: text(f.placa),
             fuel: fuel.has(key),
+            fuelItem: fuel.get(key) ?? '',
         });
     }
     return docs;

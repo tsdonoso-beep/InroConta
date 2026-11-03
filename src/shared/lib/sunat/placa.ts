@@ -63,9 +63,15 @@ export function placaDe({ propiedades, notas, descripciones }: TextosDePlaca): s
 // ════════════════════════════════════════════════════════════════
 // Combustible: el gasto que sin placa no sustenta
 
-const RX_COMBUSTIBLE = /\b(DIESEL|DB5|D2|GASOHOL|GASOLINA|PETROLEO|GLP|GNV|COMBUSTIBLE|PREMIUM \d{2}|REGULAR \d{2}|G-?(84|90|95|97))\b/;
+// Solo palabras que en un comprobante NO significan otra cosa. Se quitaron (04/11/2026, una venta
+// de equipos salía «combustible sin placa»): el galón como unidad (también lo es la pintura o el
+// thinner), «D2», «PREMIUM 24», «REGULAR 10» y «G-90», que aparecen en descripciones de todo tipo,
+// y «PETROLEO» o «GLP» sueltos (la cocina a GLP no es de un vehículo).
+const RX_COMBUSTIBLE = /\b(DIESEL|BIODIESEL|DB5|GASOHOL|GASOLINA|GNV|GLP VEHICULAR|AUTOGAS|PETROLEO D-?2|COMBUSTIBLE)\b/;
+const RX_NO_COMBUSTIBLE = /\b(NO|IN)COMBUSTIBLE\b|\bNO COMBUSTIBLE\b|\bGRUPO ELECTROGENO\b|\bMOTOR(ES)? DIESEL\b/;
 
-/** Si un ítem es combustible: la unidad galón (GLL) o lo que dice su descripción. */
-export function esCombustible(descripcion: string | null | undefined, unidad?: string | null): boolean {
-    return unidad === 'GLL' || RX_COMBUSTIBLE.test(normal(descripcion ?? ''));
+/** Si un ítem es combustible, por lo que dice su descripción (la unidad no basta: un galón de pintura no lo es). */
+export function esCombustible(descripcion: string | null | undefined): boolean {
+    const t = normal(descripcion ?? '');
+    return RX_COMBUSTIBLE.test(t) && !RX_NO_COMBUSTIBLE.test(t);
 }

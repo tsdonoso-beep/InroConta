@@ -25,9 +25,11 @@ import { Notice, T } from '../../../shared/ui/bits.tsx';
 import { Card, Segmented } from '../../../shared/ui/card.tsx';
 import { dayTime, thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
+import { toast } from '../../../shared/ui/toaster.tsx';
 import { kardexRowsStore } from '../_lib/stores.ts';
 import { urlState } from '../_lib/url-state.ts';
 import { KardexAnalysis, monthName } from './analysis.tsx';
+import { defaultSince, fromLima, limaLocal, sincePresets, todayLima } from './dates.ts';
 import { remember, useRemembered } from './memory.ts';
 
 type Mode = 'fecha' | 'excel';
@@ -35,38 +37,6 @@ const MODES: { value: Mode; label: string }[] = [
     { value: 'fecha', label: 'Desde una fecha' },
     { value: 'excel', label: 'Con mi Excel' },
 ];
-
-/** Lima is UTC−5 all year. */
-const LIMA = 5 * 3600_000;
-/** An instant as Lima's «yyyy-mm-ddTHH:MM» (what an <input type="datetime-local"> takes). */
-const limaLocal = (d: Date) => new Date(d.getTime() - LIMA).toISOString().slice(0, 16);
-/** Lima's «yyyy-mm-ddTHH:MM» as an ISO instant. */
-const fromLima = (v: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? new Date(`${v}:00-05:00`).toISOString() : '');
-const todayLima = () => limaLocal(new Date()).slice(0, 10);
-
-function presets(firstReadAt: string, lastDownload: string) {
-    const now = new Date();
-    const today = limaLocal(now);
-    const first = `${today.slice(0, 8)}01T00:00`;
-    const m = Number(today.slice(5, 7)),
-        y = Number(today.slice(0, 4));
-    const prev = m === 1 ? `${y - 1}-12-01T00:00` : `${y}-${String(m - 1).padStart(2, '0')}-01T00:00`;
-    const out = [
-        ...(lastDownload
-            ? [
-                  {
-                      label: `Desde mi último Excel subido (${lastDownload.slice(8, 10)}/${lastDownload.slice(5, 7)} ${lastDownload.slice(11, 16)})`,
-                      value: lastDownload,
-                  },
-              ]
-            : []),
-        { label: 'Hace 7 días', value: limaLocal(new Date(now.getTime() - 7 * 86400_000)) },
-        { label: 'Desde el 1 de este mes', value: first },
-        { label: 'Desde el 1 del mes pasado', value: prev },
-    ];
-    if (firstReadAt) out.push({ label: 'Desde que el robot lee el kardex', value: limaLocal(new Date(firstReadAt)) });
-    return out;
-}
 
 const view$ = urlState({ mode: 'fecha' as Mode, since: '' }, { mode: 'comparar', since: 'desde' }, { mode: MODES.map((m) => m.value) });
 
@@ -79,21 +49,10 @@ function useBaseRows() {
     return { base: useMemo(() => (data ? decodeKardexRows(data) : null), [data]), error };
 }
 
-/**
- * Where «desde una fecha» starts when nothing was chosen: the last Excel this person uploaded, else a
- * week ago, but never before the robot's history (that would open the screen with a warning).
- */
-function defaultSince(firstReadAt: string, lastDownload: string): string {
-    if (lastDownload) return lastDownload;
-    const week = limaLocal(new Date(Date.now() - 7 * 86400_000));
-    const first = firstReadAt ? limaLocal(new Date(firstReadAt)) : '';
-    return first > week ? first : week;
-}
-
 function SinceDate({ data, closedThrough }: { data: KardexRead; closedThrough: string }) {
     const { since } = view$.use();
     const lastDownload = useRemembered('lastDownload');
-    const options = useMemo(() => presets(data.firstReadAt, lastDownload), [data.firstReadAt, lastDownload]);
+    const options = useMemo(() => sincePresets(data.firstReadAt, lastDownload), [data.firstReadAt, lastDownload]);
     const value = since || defaultSince(data.firstReadAt, lastDownload);
     const iso = fromLima(value);
     const { base } = useBaseRows();
@@ -163,19 +122,33 @@ function WithExcel({ data, closedThrough }: { data: KardexRead; closedThrough: s
 
     async function take(file: File | undefined) {
         if (!file) return;
-        if (!/\.xls[xm]$/i.test(file.name)) return setState({ busy: false, error: 'Tiene que ser un Excel (.xlsx).' });
+        if (!/\.xls[xm]$/i.test(file.name)) {
+            toast.error('Tiene que ser un Excel (.xlsx)', { description: file.name });
+            return setState({ busy: false, error: 'Tiene que ser un Excel (.xlsx).' });
+        }
         setState({ busy: true, error: '' });
+        // Reading ~5 MB takes a few seconds: say so, and turn it into the outcome when it ends.
+        const id = toast.loading('Leyendo tu Excel…', { description: `${file.name} · puede tardar unos segundos` });
         try {
             const r = await readKardexFile(file);
-            if ('error' in r) return setState({ busy: false, error: r.error ?? '' });
+            if ('error' in r) {
+                toast.error('No se pudo comparar este archivo', { id, description: r.error });
+                return setState({ busy: false, error: r.error ?? '' });
+            }
             const next = { name: file.name, rows: r.kardex.rows, downloadedAt: r.kardex.downloadedAt, skipped: r.kardex.skipped, comparison: null };
             lastUpload = next;
             setUp(next);
             // «Desde una fecha» starts from here next time: this file is their last download.
             if (next.downloadedAt) remember('lastDownload', next.downloadedAt.slice(0, 16));
             setState({ busy: false, error: '' });
+            toast.success(`Listo: ${thousands(next.rows.length)} filas leídas`, {
+                id,
+                description: next.downloadedAt ? `Tu descarga es de hacia el ${dayTime(`${next.downloadedAt}-05:00`)}` : file.name,
+            });
         } catch (e) {
-            setState({ busy: false, error: `No se pudo leer el archivo: ${e instanceof Error ? e.message : String(e)}` });
+            const message = `No se pudo leer el archivo: ${e instanceof Error ? e.message : String(e)}`;
+            toast.error('No se pudo leer el archivo', { id, description: e instanceof Error ? e.message : String(e) });
+            setState({ busy: false, error: message });
         }
     }
 

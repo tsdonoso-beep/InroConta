@@ -1,8 +1,9 @@
 // The KPI cards Resumen and Impuestos share (pintarKpis and kpiIgv of the Apps Script view).
 // With `k` null (documents still travelling) each card is drawn with its real label and a gap.
+import Link from 'next/link';
 import type { Kpis } from '../../../modules/comprobantes/application/views.ts';
 import { Kpi, KpiNote } from '../../../shared/ui/card.tsx';
-import { money, pct, thousands } from '../../../shared/ui/format.ts';
+import { money, monthLabel, pct, thousands } from '../../../shared/ui/format.ts';
 import { Sparkline } from './charts.tsx';
 
 type K = { k: Kpis | null; cur: string };
@@ -93,6 +94,39 @@ export const DetractionKpi = ({ k }: { k: Kpis | null }) => (
         )}
     </Kpi>
 );
+
+/** YYYYMM of the month before last: Contabilidad registers a month during the next one, so older is late. */
+function lateBefore(now = new Date()): string {
+    const d = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** How much of the purchases is already registered in CONCAR (pnpm concar:sync, migration v2 017). */
+export function ConcarKpi({ k, cur }: K) {
+    const c = k?.concar ?? null;
+    const late = !!c?.oldestMissing && c.oldestMissing < lateBefore();
+    return (
+        <Kpi label="Registrado en CONCAR" value={c && `${pct(c.registered, c.registered + c.missing)}%`} risk={late}>
+            {c && (
+                <>
+                    <KpiNote>
+                        {thousands(c.registered)} de {thousands(c.registered + c.missing)} comprobantes
+                        {c.differ > 0 && <b className="text-warning-strong"> · {c.differ} con otro monto</b>}
+                    </KpiNote>
+                    {c.missing > 0 && (
+                        <KpiNote>
+                            {thousands(c.missing)} por registrar ({money(c.missingTotal, cur, true)}) · desde{' '}
+                            <b className={late ? 'text-danger' : ''}>{monthLabel(c.oldestMissing)}</b> ·{' '}
+                            <Link href="/factura?cv=compra&concar=missing" className="font-semibold text-primary">
+                                Ver
+                            </Link>
+                        </KpiNote>
+                    )}
+                </>
+            )}
+        </Kpi>
+    );
+}
 
 export const KpiGrid = ({ children }: { children: React.ReactNode }) => (
     <div className="mb-3.5 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3.5">{children}</div>

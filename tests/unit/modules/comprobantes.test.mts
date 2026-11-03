@@ -69,6 +69,21 @@ describe('summary', () => {
         expect(currencies(docs)[0]).toBe('PEN');
     });
 
+    it('counts the purchases in CONCAR and the oldest month still to register', () => {
+        const pen = scope(docs, { origin: 'compra', currency: 'PEN', period: '', text: '' });
+        const marked = pen.map((d, i) => (i === 0 ? { ...d, concar: '11-080001 (ago 2026)', concarDiff: 0.01 } : d));
+        const k = kpis(marked, marked, months, '');
+        expect(k.concar.registered).toBe(1);
+        expect(k.concar.missing).toBe(pen.length - 1);
+        expect(k.concar.oldestMissing).toBe(
+            pen
+                .slice(1)
+                .map((d) => d.period)
+                .sort()[0],
+        );
+        expect(k.concar.differ).toBe(0);
+    });
+
     it('compares a month with the previous one', () => {
         const pen = scope(docs, { origin: 'compra', currency: 'PEN', period: '', text: '' });
         const k = kpis(pen, ofPeriod(pen, 'm202609'), months, 'm202609');

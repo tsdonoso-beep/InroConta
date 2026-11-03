@@ -3,6 +3,7 @@
 // view (VistaEjecutivaPagina.html), minus the HTML: the React components draw these.
 import { inPeriod, isoOf, monthsTouched, parsePeriod, periodLabel, previousPeriod } from '../../../../shared/period.ts';
 import type { Doc, DocKind, Origin } from '../entities/Doc.ts';
+import { concarDiffers } from './doc-list.ts';
 
 /** A currency code, or 'ALL' for every currency in soles (each with its exchange rate). */
 export type CurrencyFilter = string;
@@ -75,6 +76,8 @@ export interface Kpis {
     withOc: number;
     withCostCenter: number;
     imports: number;
+    /** Purchases already in CONCAR and what is still to register (its oldest month, YYYYMM, or ''). */
+    concar: { registered: number; missing: number; missingTotal: number; oldestMissing: string; differ: number };
 }
 
 export function kpis(all: Doc[], docs: Doc[], months: string[], period: string): Kpis {
@@ -97,6 +100,7 @@ export function kpis(all: Doc[], docs: Doc[], months: string[], period: string):
     const withBreakdown = docs.filter((d) => d.igv != null);
     const igv = sum(withBreakdown, (d) => d.igv);
     const base = sum(withBreakdown, (d) => d.taxBase);
+    const missing = docs.filter((d) => !d.concar);
     return {
         net: sum(docs, (d) => d.total),
         count: docs.length,
@@ -126,6 +130,13 @@ export function kpis(all: Doc[], docs: Doc[], months: string[], period: string):
             docs.filter((d) => d.isImport),
             (d) => d.total,
         ),
+        concar: {
+            registered: docs.length - missing.length,
+            missing: missing.length,
+            missingTotal: sum(missing, (d) => d.total),
+            oldestMissing: missing.reduce((a, d) => (/^\d{6}$/.test(d.period) && (!a || d.period < a) ? d.period : a), ''),
+            differ: docs.filter(concarDiffers).length,
+        },
     };
 }
 

@@ -7,7 +7,7 @@ import { kindSlices, monthBars } from '../../../modules/comprobantes/application
 import { Card } from '../../../shared/ui/card.tsx';
 import { Donut, DonutGap, MonthBars, MonthBarsGap } from '../_comprobantes/charts.tsx';
 import { FilterBar } from '../_comprobantes/filters.tsx';
-import { DetractionKpi, IgvKpi, KpiGrid, NotesKpi, PartiesKpi, TotalKpi } from '../_comprobantes/kpi-cards.tsx';
+import { ConcarKpi, DetractionKpi, IgvKpi, KpiGrid, NotesKpi, PartiesKpi, TotalKpi } from '../_comprobantes/kpi-cards.tsx';
 import { PageHeader } from '../_comprobantes/page-header.tsx';
 import { useSunatView } from '../_comprobantes/use-sunat-view.ts';
 import { SscoWarning } from '../_ruc/ssco-warning.tsx';
@@ -26,6 +26,7 @@ export function ResumenView() {
                 <NotesKpi k={k} cur={cur} />
                 <IgvKpi k={k} cur={cur} />
                 <DetractionKpi k={k} />
+                {buying && <ConcarKpi k={k} cur={cur} />}
             </KpiGrid>
             <div className="grid gap-3.5 lg:grid-cols-[1.55fr_1fr]">
                 <Card title={`${buying ? 'Compras' : 'Ventas'} por mes`} note="Clic en un mes para filtrar · notas de crédito restadas">

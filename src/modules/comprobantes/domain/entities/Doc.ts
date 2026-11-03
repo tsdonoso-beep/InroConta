@@ -48,6 +48,10 @@ export interface Doc {
     plate: string;
     /** Some item is fuel (gallons, diesel, gasohol…): without a plate it does not support the expense. */
     fuel: boolean;
+    /** Where it is in CONCAR («11-080001 (ago 2026)»); '' when it is not there yet (or it is a sale). */
+    concar: string;
+    /** |CONCAR total| minus |SUNAT total|, same currency; null when it can't be compared. */
+    concarDiff: number | null;
 }
 
 /** The documents of the book and when they were read. */

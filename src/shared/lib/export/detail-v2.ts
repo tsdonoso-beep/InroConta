@@ -162,11 +162,26 @@ function withholdingColumns(rows: Row[], hasDetraction: boolean) {
     };
 }
 
+const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+/** Where a comprobante is in CONCAR (one line nearly always; a few documents go in two). */
+function concarColumns(lines: Row[]): { concar: string | null; concarDiferencia: number | null } {
+    if (!lines.length) return { concar: null, concarDiferencia: null };
+    const where = lines.map((l) => {
+        const p = Number(l.periodo);
+        return `${s(l.asiento)} (${MONTHS[(p % 100) - 1] ?? '?'} ${Math.floor(p / 100)})`;
+    });
+    // Two lines of one document split its amount: only one line says what the difference is.
+    const diff = lines.length === 1 ? n(lines[0].diferencia) : null;
+    return { concar: where.join(' / '), concarDiferencia: diff };
+}
+
 export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
     const items = by(src.items, 'comprobante_id');
     const links = by(src.links, 'comprobante_id');
     const proofs = by(src.proofs, 'comprobante_id');
     const withholdings = by(src.withholdings, 'comprobante_id');
+    const concar = by(src.concar ?? [], 'comprobante_id');
     const orders = new Map(src.orders.map((o) => [String(o.id), o]));
     const foldersOf = by(src.folders, 'orden_compra_id');
     // The SIRE's latest reading of each document (registro_compras is one row per month).
@@ -211,6 +226,7 @@ export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
             detraccionCuentaBanco: s(d.detraccion_cuenta),
             detraccionCodigoBienServicio: s(d.detraccion_codigo),
             placa: plates.join(' / ') || null,
+            ...concarColumns(concar.get(id) ?? []),
             ...oc,
             baseGravada: tax.baseGravada,
             igvComprobante: tax.igvComprobante,

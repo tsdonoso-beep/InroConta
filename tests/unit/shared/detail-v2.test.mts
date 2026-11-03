@@ -110,6 +110,17 @@ describe('detailLinesFromV2', () => {
         ]);
     });
 
+    it('says where the document is in CONCAR, and nothing while it is not there', () => {
+        const [en, falta] = detailLinesFromV2(
+            source({
+                docs: [doc('8'), doc('9', { fecha_emision: '2026-08-15' })],
+                concar: [{ id: 'l1', comprobante_id: '8', periodo: 202608, asiento: '11-080001', diferencia: 0.01 }],
+            }),
+        );
+        expect([en.concar, en.concarDiferencia]).toEqual(['11-080001 (ago 2026)', 0.01]);
+        expect([falta.concar, falta.concarDiferencia]).toEqual([null, null]);
+    });
+
     it('joins the OC data of the document, with its folder', () => {
         const [line] = detailLinesFromV2(
             source({

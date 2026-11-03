@@ -81,6 +81,8 @@ export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
                     : null,
             plate: text(f.placa),
             fuel: fuel.has(key),
+            concar: text(f.concar),
+            concarDiff: f.concarDiferencia ?? null,
         });
     }
     return docs;

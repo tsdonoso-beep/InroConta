@@ -93,6 +93,10 @@ export interface FilaDetalleCpe {
     retencionEstado?: string | null;
     /** La placa del vehículo (combustible, peajes): la del XML o la de las descripciones; varias con « / » (migración v2 015). */
     placa?: string | null;
+    /** Dónde está en CONCAR: «11-080001 (ago 2026)», varias con « / »; null si aún no está (migración v2 017). Sin columna en la hoja. */
+    concar?: string | null;
+    /** |total en CONCAR| menos |total del comprobante|; null si no se puede comparar. */
+    concarDiferencia?: number | null;
 }
 
 // El orden importa: lo que se busca primero —de qué comprobante es, qué se

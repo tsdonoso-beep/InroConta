@@ -1,4 +1,4 @@
-// The rows the DETALLE lines are built from, read from the v2 tables: eight reads at once, each
+// The rows the DETALLE lines are built from, read from the v2 tables: nine reads at once, each
 // paged (allPages). Any client with the secret key will do: the web app's server
 // (serviceClient) and, later, the robot that publishes the tab. detail-v2.ts builds the lines.
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -15,6 +15,8 @@ export interface DetailSource {
     folders: Row[];
     proofs: Row[];
     withholdings: Row[];
+    /** The CONCAR purchase-register lines linked to a comprobante (concar_registro, migration v2 017). */
+    concar?: Row[];
 }
 
 const DOC =
@@ -36,7 +38,7 @@ function reader(sb: SupabaseClient) {
 
 export async function readDetailSource(sb: SupabaseClient, companyRuc: string): Promise<DetailSource> {
     const read = reader(sb);
-    const [docs, items, sire, links, orders, folders, proofs, withholdings] = await Promise.all([
+    const [docs, items, sire, links, orders, folders, proofs, withholdings, concar] = await Promise.all([
         read('comprobante', DOC, (q) => q.eq('empresa_ruc', companyRuc).order('id')),
         read('comprobante_item', 'comprobante_id,linea,descripcion,cantidad,unidad,precio_unitario,importe', (q) => q.order('comprobante_id').order('linea')),
         read('registro_compras', 'id,comprobante_id,total,tipo_cambio,base_dg,igv_dg,base_dgng,igv_dgng,base_dng,igv_dng,ultima_vez', (q) =>
@@ -62,6 +64,9 @@ export async function readDetailSource(sb: SupabaseClient, companyRuc: string): 
             'retencion_id,tipo,serie,numero,numero_pago,comprobante_id,fecha_pago,monto_retenido,retencion:retencion_id(serie,numero,estado,sentido,pdf_drive_id,xml_drive_id)',
             (q) => q.not('comprobante_id', 'is', null).order('retencion_id').order('tipo').order('serie').order('numero').order('numero_pago'),
         ),
+        read('concar_registro', 'id,comprobante_id,periodo,asiento,diferencia', (q) =>
+            q.eq('empresa_ruc', companyRuc).not('comprobante_id', 'is', null).order('id'),
+        ),
     ]);
-    return { docs, items, sire, links, orders, folders, proofs, withholdings };
+    return { docs, items, sire, links, orders, folders, proofs, withholdings, concar };
 }

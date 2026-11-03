@@ -41,6 +41,8 @@ const doc = (d: Partial<Doc>): Doc => ({
     detractionProof: null,
     plate: '',
     fuel: false,
+    concar: '',
+    concarDiff: null,
     ...d,
 });
 

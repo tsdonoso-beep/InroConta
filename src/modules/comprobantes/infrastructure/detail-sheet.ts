@@ -55,6 +55,7 @@ const COLUMNS: [header: string, field: Field, kind: Kind][] = [
     ['Placa', 'placa', 'text'],
     ['RUC cliente', 'clienteRuc', 'text'],
     ['Cliente', 'clienteNombre', 'text'],
+    ['DUA (número completo)', 'duaNumero', 'text'],
 ];
 
 const isBlank = (v: unknown) => v == null || String(v).trim() === '';

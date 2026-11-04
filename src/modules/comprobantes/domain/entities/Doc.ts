@@ -59,6 +59,8 @@ export interface Doc {
     concar: string;
     /** |CONCAR total| minus |SUNAT total|, same currency; null when it can't be compared. */
     concarDiff: number | null;
+    /** A DUA's full number, aduana-año-régimen-número («118-2026-10-132827»); '' for anything else. */
+    duaNumber: string;
 }
 
 /** The documents of the book and when they were read. */
@@ -73,7 +75,7 @@ export interface DocsSnapshot {
 export function kindOf(typeName: string): DocKind {
     // The SIRE's type 50: a customs declaration of an import, not an invoice. Its «supplier» is the
     // foreign exporter (an ID that is not a RUC) and its series is the customs office (118 = Callao).
-    if (/^(50|52|DUA)$/i.test(typeName.trim()) || /aduan/i.test(typeName)) return 'U';
+    if (/^(50|52|53|DUA)$/i.test(typeName.trim()) || /aduan/i.test(typeName)) return 'U';
     if (/cr[eé]dito/i.test(typeName)) return 'C';
     if (/d[eé]bito/i.test(typeName)) return 'D';
     if (/boleta/i.test(typeName)) return 'B';

@@ -100,6 +100,8 @@ export interface FilaDetalleCpe {
     concar?: string | null;
     /** |total en CONCAR| menos |total del comprobante|; null si no se puede comparar. */
     concarDiferencia?: number | null;
+    /** De una DUA: aduana-año-régimen-número (el régimen solo si COMEX lo escribió). */
+    duaNumero?: string | null;
 }
 
 // El orden importa: lo que se busca primero —de qué comprobante es, qué se
@@ -170,6 +172,7 @@ export const CABECERAS_ITEMS = [
     'Placa',
     'RUC cliente',
     'Cliente',
+    'DUA (número completo)',
 ];
 
 export const TIPOS_ITEMS: TipoColumna[] = [
@@ -236,6 +239,7 @@ export const TIPOS_ITEMS: TipoColumna[] = [
     'texto', // Placa
     'texto', // RUC cliente
     'texto', // Cliente
+    'texto', // DUA (número completo)
 ];
 
 // Vacío cuando no hay dato, no un cero: distinguir un importe ausente de uno
@@ -315,6 +319,7 @@ export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
             f.placa ?? '',
             f.clienteRuc ?? '',
             f.clienteNombre ?? '',
+            f.duaNumero ?? '',
         ]),
     ];
 }

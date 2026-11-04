@@ -70,7 +70,9 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                 <div>
                     <div className="font-bold tabular-nums">{d.number}</div>
                     <div className={SUB}>
-                        {d.kind === 'U' ? KIND_NAME.U : `${d.typeName || KIND_NAME[d.kind]} · ${d.origin === 'venta' ? 'emitida' : 'recibida'}`}
+                        {d.kind === 'U'
+                            ? `${KIND_NAME.U}${d.duaNumber ? ` ${d.duaNumber}` : ''}`
+                            : `${d.typeName || KIND_NAME[d.kind]} · ${d.origin === 'venta' ? 'emitida' : 'recibida'}`}
                     </div>
                     {!concarDiffers(d) && <ConcarMark d={d} />}
                     {(d.plate || d.fuel) && (

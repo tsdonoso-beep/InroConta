@@ -4,6 +4,8 @@
 // or it is a DUA) comes out as ONE line without item. Before, it had no line and never showed
 // (tests/data/facturas.test.mts, 19/10/2026).
 import { costCentreSource, documentsText } from '../drive/folder-texts.ts';
+import { limpiarDam } from '../drive/fuentes-compras.ts';
+import { esDeclaracionAduanera, esLaMismaDua, numeroDuaCompleto, type NumeroDua } from '../sunat/dua.ts';
 import { placasDeLinea } from '../sunat/placa.ts';
 import { detractionIssue } from './detraction-codes.ts';
 import type { DetailSource, Row } from './detail-v2-read.ts';
@@ -95,10 +97,14 @@ function ocColumns(links: Row[], orders: Map<string, Row>, foldersOf: Map<string
     };
 }
 
-/** The tax split, the exchange rate and the total in soles (detalle_cpe_hoja): the SIRE's if it declared it, the XML's if not. */
+/**
+ * The tax split, the exchange rate and the total in soles (detalle_cpe_hoja): the SIRE's if it declared it, the XML's if not.
+ * A customs declaration (DUA, types 50-54) is in soles whatever currency its line says (src/shared/lib/sunat/dua.ts).
+ */
 function taxColumns(d: Row, line: Row | undefined) {
     const total = n(d.total) ?? n(line?.total);
-    const rate = d.moneda === 'PEN' ? 1 : ((n(line?.tipo_cambio) !== 1 ? n(line?.tipo_cambio) : null) ?? n(d.tipo_cambio));
+    const inSoles = d.moneda === 'PEN' || esDeclaracionAduanera(s(d.tipo));
+    const rate = inSoles ? 1 : ((n(line?.tipo_cambio) !== 1 ? n(line?.tipo_cambio) : null) ?? n(d.tipo_cambio));
     let base: number | null = null,
         igv: number | null = null,
         untaxed: number | null = null,
@@ -176,6 +182,32 @@ function concarColumns(lines: Row[]): { concar: string | null; concarDiferencia:
     return { concar: where.join(' / '), concarDiferencia: diff };
 }
 
+/** COMEX's DUA texts and their OC: the IMPO - DUAS rows and the DAM column of the STATUS. */
+function duaTexts(src: DetailSource): { orden: string; texto: string }[] {
+    return [
+        ...(src.duas ?? []).map((r) => ({ orden: String(r.orden_compra_id), texto: String(r.dua ?? '') })),
+        ...src.orders.flatMap((o) => limpiarDam(s(o.dam)).map((texto) => ({ orden: String(o.id), texto }))),
+    ];
+}
+
+/**
+ * The OC(s) and the full number of a DUA of the SIRE, from COMEX. A text with the customs office
+ * («118-132827», «118-2026-10-132827») is trusted; a bare number («132827») only when it points to
+ * one OC alone, since numbers repeat across offices and years.
+ */
+function duaOf(d: Row, texts: { orden: string; texto: string }[]): { orders: string[]; number: string } {
+    const sire = { serie: s(d.serie), numero: s(d.numero), anio: String(s(d.fecha_emision) ?? '').slice(0, 4) || null };
+    const hits = texts.map((t) => ({ ...t, dua: esLaMismaDua(sire, t.texto) })).filter((t): t is typeof t & { dua: NumeroDua } => !!t.dua);
+    const strong = hits.filter((h) => h.dua.aduana);
+    const weak = hits.filter((h) => !h.dua.aduana);
+    const chosen = strong.length ? strong : new Set(weak.map((h) => h.orden)).size === 1 ? weak : [];
+    const full = chosen.map((h) => h.dua).find((x) => x.anio && x.regimen);
+    const number = full
+        ? numeroDuaCompleto(full)
+        : numeroDuaCompleto({ aduana: sire.serie ?? '', anio: sire.anio ?? '', regimen: '', numero: String(sire.numero ?? '').replace(/^0+(?=\d)/, '') });
+    return { orders: [...new Set(chosen.map((h) => h.orden))], number };
+}
+
 export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
     const items = by(src.items, 'comprobante_id');
     const links = by(src.links, 'comprobante_id');
@@ -184,6 +216,7 @@ export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
     const concar = by(src.concar ?? [], 'comprobante_id');
     const orders = new Map(src.orders.map((o) => [String(o.id), o]));
     const foldersOf = by(src.folders, 'orden_compra_id');
+    const comexDuas = duaTexts(src);
     // The SIRE's latest reading of each document (registro_compras is one row per month).
     const sire = new Map<string, Row>();
     for (const l of src.sire) {
@@ -195,7 +228,10 @@ export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
     for (const d of src.docs) {
         const id = String(d.id);
         const tax = taxColumns(d, sire.get(id));
-        const oc = ocColumns(links.get(id) ?? [], orders, foldersOf);
+        // A DUA is never in an OC folder as an invoice: its OC comes from COMEX.
+        const dua = esDeclaracionAduanera(s(d.tipo)) ? duaOf(d, comexDuas) : null;
+        const ownLinks = links.get(id) ?? [];
+        const oc = ocColumns(ownLinks.length || !dua ? ownLinks : dua.orders.map((orden_compra_id) => ({ orden_compra_id })), orders, foldersOf);
         const detraction = n(d.detraccion_monto),
             rate = n(d.detraccion_porcentaje);
         const proof = proofColumns(proofs.get(id) ?? [], detraction, rate);
@@ -211,7 +247,7 @@ export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
             serie: s(d.serie),
             numero: s(d.numero),
             fechaEmision: s(d.fecha_emision),
-            moneda: s(d.moneda),
+            moneda: dua ? 'PEN' : s(d.moneda),
             totalComprobante: tax.total,
             enlacePdf: fileUrl(d.pdf_drive_id),
             enlaceXml: fileUrl(d.xml_drive_id),
@@ -228,6 +264,7 @@ export function detailLinesFromV2(src: DetailSource): FilaDetalleCpe[] {
             placa: plates.join(' / ') || null,
             clienteRuc: s(d.receptor_ruc),
             clienteNombre: s((d.receptor as Row | null)?.razon_social),
+            duaNumero: dua?.number || null,
             ...concarColumns(concar.get(id) ?? []),
             ...oc,
             baseGravada: tax.baseGravada,

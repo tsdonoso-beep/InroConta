@@ -174,6 +174,22 @@ describe('documentsFromLines: plate and fuel', () => {
         const names = ['14', '12', '91', '02', '77'].map((t, i) => documentsFromLines([line({ tipoComprobante: t, numero: String(i + 1) })])[0].typeName);
         expect(names).toEqual(['Recibo de servicios públicos', 'Ticket', 'Comprobante de no domiciliado', 'Recibo por honorarios', 'Comprobante (tipo 77)']);
     });
+    it('keeps a DUA in soles and with its full number', () => {
+        const [d] = documentsFromLines([
+            line({
+                tipoComprobante: '50',
+                serie: '118',
+                numero: '132827',
+                moneda: 'USD',
+                totalComprobante: 621686.92,
+                totalSoles: 2136148.6,
+                duaNumero: '118-2026-10-132827',
+            }),
+        ]);
+        expect([d.currency, d.total, d.totalPen, d.exchangeRate, d.duaNumber]).toEqual(['PEN', 621686.92, 621686.92, 1, '118-2026-10-132827']);
+        const [courier] = documentsFromLines([line({ tipoComprobante: '53', serie: '235', numero: '24099788' })]);
+        expect([courier.kind, courier.typeName]).toEqual(['U', 'Declaración de mensajería (courier)']);
+    });
     it('calls a SIRE type 50 a DUA, not «another» document', () => {
         const [dua] = documentsFromLines([
             line({ tipoComprobante: '50', serie: '118', numero: '33166', proveedorRuc: '69099550', proveedorNombre: 'TROTEC LASER GMBH' }),

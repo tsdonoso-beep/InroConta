@@ -1,9 +1,10 @@
 // What a desktop app (Carga CONCAR…) may read of the base, one page at a time:
-//   GET /api/apps/<codigo>/datos/<padron|ssco|sire>?pagina=0   (sire: each invoice with its OCs and its CONCAR lines)
+//   GET /api/apps/<codigo>/datos/<padron|ssco|sire|concar>?pagina=0   (sire: each invoice with its OCs and its CONCAR
+//   lines; concar: every line of CONCAR's purchase register, with or without a SUNAT document)
 //   header Authorization: Bearer <token of the app>   (APPS_DATOS_TOKENS keeps its SHA-256)
 // → 200 {conjunto, pagina, filas, siguiente, leido_en}: ask again with ?pagina=<siguiente> until it is null.
 // PUBLIC route (the apps have no session, it does not go through answer()), but nothing comes out
-// without the app's token, and only these three sets (src/modules/apps/domain/entities/AppData.ts).
+// without the app's token, and only these four sets (src/modules/apps/domain/entities/AppData.ts).
 import { NextResponse } from 'next/server';
 import { appData } from '../../../../../../modules/apps/composition.ts';
 

@@ -180,7 +180,7 @@ v2, que solo acepta la llave secreta, y esa llave no puede ir a las PC de Contab
 base, viáticos y bancos incluidos). Por eso la app lee por aquí, con un token propio:
 
 ```
-GET /api/apps/carga-concar/datos/<padron|ssco|sire>?pagina=0
+GET /api/apps/carga-concar/datos/<padron|ssco|sire|concar>?pagina=0
 Authorization: Bearer <token>
 → {conjunto, pagina, filas, siguiente, leido_en}   (pedir ?pagina=<siguiente> hasta que sea null)
 ```
@@ -188,6 +188,10 @@ Authorization: Bearer <token>
 `sire` trae cada comprobante recibido con su última línea del Registro de Compras, **las OC y centros de
 costo** a los que lo unieron los robots y **dónde ya está en CONCAR** (`concar`: periodo, asiento, total y
 diferencia, que copia `pnpm concar:sync`; vacío = falta registrarlo, no volver a subir lo que ya tiene).
+`concar` trae cada línea del Registro de Compras de CONCAR (`concar_registro`: periodo, asiento, llave
+`emisor|tipo|SERIE|número`, moneda, total, diferencia), también las que no tienen comprobante de SUNAT
+(boletas físicas, RH, tickets, DUA: una de cada cuatro). Con eso Carga CONCAR descarta los duplicados sin
+el Registro de Compras exportado a mano (03/11/2026).
 Nada más sale por aquí (`src/modules/apps/domain/entities/AppData.ts`).
 
 Dar un token: `pnpm apps:token carga-concar` imprime el token (va al `.env` de cada PC como

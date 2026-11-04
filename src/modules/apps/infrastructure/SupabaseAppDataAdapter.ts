@@ -1,12 +1,12 @@
 // The pages of /api/apps/<codigo>/datos/<conjunto> from the v2 tables, in the shape Carga CONCAR
-// kept from the old base (padron_ruc, ruc_ssco, comprobantes_sunat), plus the OC of each invoice
-// and where CONCAR already has it.
+// kept from the old base (padron_ruc, ruc_ssco, comprobantes_sunat), plus the OC of each invoice,
+// where CONCAR already has it, and every line of CONCAR's purchase register (concar).
 import 'server-only';
 import { err, ok, type Result } from 'neverthrow';
 import type { SourceError } from '../../../shared/errors.ts';
 import { serviceClient } from '../../../shared/supabase/service.ts';
 import type { AppDataPort } from '../application/ports/AppDataPort.ts';
-import { APP_DATA_PAGE, type AppDataSet, type PadronRow, type SireRow, type SscoRow } from '../domain/entities/AppData.ts';
+import { APP_DATA_PAGE, type AppDataSet, type ConcarRow, type PadronRow, type SireRow, type SscoRow } from '../domain/entities/AppData.ts';
 
 type Row = Record<string, unknown>;
 const s = (v: unknown) => (v == null || v === '' ? null : String(v));
@@ -32,6 +32,15 @@ const ssco = (r: Row): SscoRow => ({
     resolucion: String(r.resolucion ?? ''),
     firme_desde: s(r.firme_desde),
     publicado_el: s(r.publicado_el),
+});
+
+export const concarRow = (r: Row): ConcarRow => ({
+    periodo: Number(r.periodo),
+    asiento: String(r.asiento),
+    llave: String(r.llave),
+    moneda: s(r.moneda),
+    total: n(r.total),
+    diferencia: n(r.diferencia),
 });
 
 export function sireRow(r: Row): SireRow {
@@ -91,14 +100,17 @@ export class SupabaseAppDataAdapter implements AppDataPort {
                           .order('ruc')
                     : set === 'ssco'
                       ? c.from('lista_ssco').select('ruc,razon_social,resolucion,firme_desde,publicado_el').order('ruc')
-                      : c.from('comprobante').select(SIRE).eq('empresa_ruc', companyRuc).eq('origen', 'RECIBIDO').order('id');
+                      : set === 'concar'
+                        ? c.from('concar_registro').select('periodo,asiento,llave,moneda,total,diferencia').eq('empresa_ruc', companyRuc).order('id')
+                        : c.from('comprobante').select(SIRE).eq('empresa_ruc', companyRuc).eq('origen', 'RECIBIDO').order('id');
             const { data, error } = await q.range(from, to);
             if (error) {
                 console.error(`[db] app data ${set} failed`, { code: error.code, message: error.message, details: error.details });
                 return err({ kind: 'source-failed', message: `${set}: ${error.message}` });
             }
             const rows = (data ?? []) as unknown as Row[];
-            return ok(set === 'padron' ? rows.map(padron) : set === 'ssco' ? rows.map(ssco) : rows.map(sireRow));
+            const map: (r: Row) => unknown = { padron, ssco, sire: sireRow, concar: concarRow }[set];
+            return ok(rows.map((r) => map(r)));
         } catch (e) {
             console.error(`[db] app data ${set} threw`, e);
             return err({ kind: 'source-failed', message: `${set}: ${e instanceof Error ? e.message : String(e)}` });

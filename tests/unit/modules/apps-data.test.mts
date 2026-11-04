@@ -63,7 +63,8 @@ describe('readAppData', () => {
         expect((await readAppData(port(1), tokens, 'x', req({ app: 'otra' }))).kind).toBe('unauthorized');
         expect(asked).toEqual([]);
     });
-    it('knows only padrón, SSCO and SIRE, and whole pages from 0', async () => {
+    it('knows only padrón, SSCO, SIRE and CONCAR, and whole pages from 0', async () => {
+        expect((await readAppData(port(1), tokens, 'x', req({ set: 'concar' }))).kind).toBe('page');
         expect((await readAppData(port(1), tokens, 'x', req({ set: 'usuarios' }))).kind).toBe('not-found');
         expect((await readAppData(port(1), tokens, 'x', req({ page: '-1' }))).kind).toBe('bad-request');
         expect((await readAppData(port(1), tokens, 'x', req({ page: '1.5' }))).kind).toBe('bad-request');
@@ -91,5 +92,22 @@ describe('sireRow', () => {
             { periodo: 202609, asiento: '11-090010', total: 20, diferencia: null },
         ]);
         expect(sireRow({ ...doc, concar_registro: null }).concar).toEqual([]);
+    });
+});
+
+describe('concarRow', () => {
+    it('hands every line of CONCAR, also the ones without a SUNAT document', async () => {
+        vi.doMock('server-only', () => ({}));
+        const { concarRow } = await import('../../../src/modules/apps/infrastructure/SupabaseAppDataAdapter.ts');
+        expect(
+            concarRow({ periodo: 202610, asiento: '11-100405', llave: '10156649878|03|0001|14615', moneda: 'PEN', total: '15.00', diferencia: null }),
+        ).toEqual({
+            periodo: 202610,
+            asiento: '11-100405',
+            llave: '10156649878|03|0001|14615',
+            moneda: 'PEN',
+            total: 15,
+            diferencia: null,
+        });
     });
 });

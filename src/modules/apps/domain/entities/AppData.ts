@@ -1,10 +1,10 @@
 // What a desktop app (Carga CONCAR…) may read of the base through /api/apps/<codigo>/datos/<conjunto>:
-// the padrón of the RUCs we deal with, SUNAT's SSCO list and the purchase register (SIRE) with the
-// OC each invoice is tied to. Only this, never the whole base: the apps have no session and live in
+// the padrón of the RUCs we deal with, SUNAT's SSCO list, the purchase register (SIRE) with the
+// OC each invoice is tied to, and CONCAR's own purchase register (what is already loaded there). Only this, never the whole base: the apps have no session and live in
 // the accountants' PCs, so they get a token per app instead of the secret key (reunión 27/10/2026).
 
-export type AppDataSet = 'padron' | 'ssco' | 'sire';
-export const APP_DATA_SETS: readonly AppDataSet[] = ['padron', 'ssco', 'sire'];
+export type AppDataSet = 'padron' | 'ssco' | 'sire' | 'concar';
+export const APP_DATA_SETS: readonly AppDataSet[] = ['padron', 'ssco', 'sire', 'concar'];
 
 /** A RUC's card, with what Carga CONCAR checks (state, condition, Nuevo RUS by the ficha). */
 export interface PadronRow {
@@ -40,6 +40,14 @@ export interface ConcarLine {
     total: number | null;
     /** |CONCAR| minus |SUNAT|; null when it can't be compared. */
     diferencia: number | null;
+}
+
+/** One line of CONCAR's purchase register (concar_registro), with or without a SUNAT document: a quarter of
+ *  them have none (handwritten receipts, RH, tickets, DUA), and Carga CONCAR must not load those twice either. */
+export interface ConcarRow extends ConcarLine {
+    /** emisor|SUNAT type|SERIE|number without leading zeros, the key of registro_compras. */
+    llave: string;
+    moneda: string | null;
 }
 
 /** A received document of the purchase register (its latest SIRE line), its OCs and where it is in CONCAR. */

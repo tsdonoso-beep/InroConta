@@ -7,7 +7,8 @@
 // of each document's RUC (SSCO, not active or not found), which needs the RUC cards. The filters, the
 // order and the page go in the URL (?emision=&clase=&cv=&mon=&desde=&hasta=&placa=&concar=&cond=&cpe_orden=&cpe_pag=):
 // the two screens never show it at once, so they share one store.
-import { useMemo } from 'react';
+import { SlidersHorizontal } from 'lucide-react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import {
     currenciesOf,
     DOC_LIST_DEFAULT,
@@ -46,7 +47,7 @@ const PLATES: { value: PlateFilter; label: string }[] = [
 const CONCAR: { value: ConcarFilter; label: string }[] = [
     { value: 'in', label: 'En CONCAR' },
     { value: 'missing', label: 'Falta en CONCAR' },
-    { value: 'diff', label: 'En CONCAR con otro monto' },
+    { value: 'diff', label: 'Por revisar en CONCAR' },
     { value: 'round', label: 'En CONCAR con IGV redondeado' },
 ];
 const FLAGS: { value: DocFlag; label: string }[] = [
@@ -153,80 +154,134 @@ export function useDocList(docs: Doc[], at?: PartyLookup & { ready: boolean }): 
     };
 }
 
-/** The filter bar. The kind, origin and currency choices show only what `docs` has; `withFlags`: what SUNAT says of the RUC. */
-export function DocFilters({ docs, state, withFlags = false }: { docs: Doc[]; state: DocList; withFlags?: boolean }) {
+/**
+ * The filter bar. The kind, origin and currency choices show only what `docs` has; `withFlags`: what
+ * SUNAT says of the RUC. With `lead` (Buscar factura's search box) the bar goes beside it, with the
+ * filters used most (date, purchase or sale, CONCAR) and «Más filtros» for the rest, so the page
+ * does not grow in height.
+ */
+export function DocFilters({ docs, state, withFlags = false, lead }: { docs: Doc[]; state: DocList; withFlags?: boolean; lead?: ReactNode }) {
     const { filter, set } = state;
     const months = useMemo(() => issueMonths(docs), [docs]);
     const currencies = useMemo(() => currenciesOf(docs), [docs]);
     const kinds = useMemo(() => (Object.keys(KIND_NAMES) as Doc['kind'][]).filter((k) => docs.some((d) => d.kind === k)), [docs]);
     const origins = useMemo(() => new Set(docs.map((d) => d.origin)), [docs]);
+    const period = <PeriodPicker value={filter.period} onChange={(p) => set({ period: p })} months={months} allLabel="Toda fecha de emisión" />;
+    const kind = kinds.length > 1 && (
+        <Select label="Tipo" value={filter.kind} onChange={(v) => set({ kind: v as DocListFilter['kind'] })}>
+            <option value="">Todo tipo</option>
+            {kinds.map((k) => (
+                <option key={k} value={k}>
+                    {KIND_NAMES[k]}
+                </option>
+            ))}
+        </Select>
+    );
+    const origin = origins.size > 1 && (
+        <Select label="Compra o venta" value={filter.origin} onChange={(v) => set({ origin: v as DocListFilter['origin'] })}>
+            <option value="">Compras y ventas</option>
+            <option value="compra">Compras</option>
+            <option value="venta">Ventas</option>
+        </Select>
+    );
+    const currency = currencies.length > 1 && (
+        <Select label="Moneda" value={filter.currency} onChange={(c) => set({ currency: c })}>
+            <option value="">Toda moneda</option>
+            {currencies.map((c) => (
+                <option key={c} value={c}>
+                    {CURRENCY_NAMES[c] ?? c}
+                </option>
+            ))}
+        </Select>
+    );
+    const amounts = (
+        <span className="flex items-center gap-1.5">
+            <AmountBox placeholder="Monto desde" value={state.text.min} onChange={(min) => set({ min })} />
+            <AmountBox placeholder="hasta" value={state.text.max} onChange={(max) => set({ max })} />
+        </span>
+    );
+    const concar = docs.some((d) => d.origin === 'compra') && (
+        <Select label="CONCAR" value={filter.concar} onChange={(v) => set({ concar: v as ConcarFilter })}>
+            <option value="">Esté o no en CONCAR</option>
+            {CONCAR.map((c) => (
+                <option key={c.value} value={c.value}>
+                    {c.label}
+                </option>
+            ))}
+        </Select>
+    );
+    const plate = withFlags && (
+        <Select label="Placa" value={filter.plate} onChange={(v) => set({ plate: v as PlateFilter })}>
+            <option value="">Con o sin placa</option>
+            {PLATES.map((p) => (
+                <option key={p.value} value={p.value}>
+                    {p.label}
+                </option>
+            ))}
+        </Select>
+    );
+    const flag = withFlags && (
+        <Select label="Qué dice SUNAT del RUC" value={state.flag} onChange={(v) => set({ flag: v as DocFlag })}>
+            <option value="">Toda condición en SUNAT</option>
+            {FLAGS.map((f) => (
+                <option key={f.value} value={f.value}>
+                    {f.label}
+                </option>
+            ))}
+        </Select>
+    );
+    const sort = <SortSelect value={filter.sort} onChange={(v) => set({ sort: v })} options={SORTS} />;
+    const clear = state.filtered && <TextButton onClick={state.clear}>Quitar filtros</TextButton>;
+    if (lead === undefined)
+        return (
+            <FilterRow>
+                {period}
+                {kind}
+                {origin}
+                {currency}
+                {amounts}
+                {concar}
+                {plate}
+                {flag}
+                {sort}
+                {clear}
+            </FilterRow>
+        );
+    return <LeadBar state={state} main={[lead, period, origin, concar]} more={[kind, currency, amounts, plate, flag, sort]} clear={clear} />;
+}
+
+/** How many of the filters behind «Más filtros» are on: they must not hide what narrows the list. */
+const hiddenOn = (s: DocList) =>
+    [s.filter.kind, s.filter.currency, s.text.min, s.text.max, s.filter.plate, s.flag, s.filter.sort !== DOC_LIST_DEFAULT.sort].filter(Boolean).length;
+
+function LeadBar({ state, main, more, clear }: { state: DocList; main: ReactNode[]; more: ReactNode[]; clear: ReactNode }) {
+    const on = hiddenOn(state);
+    const [open, setOpen] = useState(on > 0);
     return (
-        <FilterRow>
-            <PeriodPicker value={filter.period} onChange={(period) => set({ period })} months={months} allLabel="Toda fecha de emisión" />
-            {kinds.length > 1 && (
-                <Select label="Tipo" value={filter.kind} onChange={(v) => set({ kind: v as DocListFilter['kind'] })}>
-                    <option value="">Todo tipo</option>
-                    {kinds.map((k) => (
-                        <option key={k} value={k}>
-                            {KIND_NAMES[k]}
-                        </option>
+        <>
+            <div className="mb-2.5 flex flex-wrap items-center gap-2.5">
+                {main.map((n, i) => (
+                    <Fragment key={i}>{n}</Fragment>
+                ))}
+                <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpen(!open)}
+                    className={`${CONTROL} inline-flex items-center gap-1.5 font-semibold ${open || on ? 'border-primary text-primary-strong' : 'text-ink-2'}`}
+                >
+                    <SlidersHorizontal aria-hidden className="size-4" />
+                    Más filtros{on ? ` · ${on}` : ''}
+                </button>
+                {clear}
+            </div>
+            {open && (
+                <FilterRow>
+                    {more.map((n, i) => (
+                        <Fragment key={i}>{n}</Fragment>
                     ))}
-                </Select>
+                </FilterRow>
             )}
-            {origins.size > 1 && (
-                <Select label="Compra o venta" value={filter.origin} onChange={(v) => set({ origin: v as DocListFilter['origin'] })}>
-                    <option value="">Compras y ventas</option>
-                    <option value="compra">Compras</option>
-                    <option value="venta">Ventas</option>
-                </Select>
-            )}
-            {currencies.length > 1 && (
-                <Select label="Moneda" value={filter.currency} onChange={(currency) => set({ currency })}>
-                    <option value="">Toda moneda</option>
-                    {currencies.map((c) => (
-                        <option key={c} value={c}>
-                            {CURRENCY_NAMES[c] ?? c}
-                        </option>
-                    ))}
-                </Select>
-            )}
-            <span className="flex items-center gap-1.5">
-                <AmountBox placeholder="Monto desde" value={state.text.min} onChange={(min) => set({ min })} />
-                <AmountBox placeholder="hasta" value={state.text.max} onChange={(max) => set({ max })} />
-            </span>
-            {docs.some((d) => d.origin === 'compra') && (
-                <Select label="CONCAR" value={filter.concar} onChange={(v) => set({ concar: v as ConcarFilter })}>
-                    <option value="">Esté o no en CONCAR</option>
-                    {CONCAR.map((c) => (
-                        <option key={c.value} value={c.value}>
-                            {c.label}
-                        </option>
-                    ))}
-                </Select>
-            )}
-            {withFlags && (
-                <Select label="Placa" value={filter.plate} onChange={(v) => set({ plate: v as PlateFilter })}>
-                    <option value="">Con o sin placa</option>
-                    {PLATES.map((p) => (
-                        <option key={p.value} value={p.value}>
-                            {p.label}
-                        </option>
-                    ))}
-                </Select>
-            )}
-            {withFlags && (
-                <Select label="Qué dice SUNAT del RUC" value={state.flag} onChange={(v) => set({ flag: v as DocFlag })}>
-                    <option value="">Toda condición en SUNAT</option>
-                    {FLAGS.map((f) => (
-                        <option key={f.value} value={f.value}>
-                            {f.label}
-                        </option>
-                    ))}
-                </Select>
-            )}
-            <SortSelect value={filter.sort} onChange={(sort) => set({ sort })} options={SORTS} />
-            {state.filtered && <TextButton onClick={state.clear}>Quitar filtros</TextButton>}
-        </FilterRow>
+        </>
     );
 }
 

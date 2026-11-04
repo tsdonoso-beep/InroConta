@@ -77,7 +77,8 @@ export interface Kpis {
     withCostCenter: number;
     imports: number;
     /** Purchases already in CONCAR and what is still to register (its oldest month, YYYYMM, or ''). */
-    concar: { registered: number; missing: number; missingTotal: number; oldestMissing: string; differ: number };
+    /** oldestDiffer: the oldest month with an entry that does not match SUNAT, so a forgotten one does not hide. */
+    concar: { registered: number; missing: number; missingTotal: number; oldestMissing: string; differ: number; oldestDiffer: string };
 }
 
 export function kpis(all: Doc[], docs: Doc[], months: string[], period: string): Kpis {
@@ -101,6 +102,8 @@ export function kpis(all: Doc[], docs: Doc[], months: string[], period: string):
     const igv = sum(withBreakdown, (d) => d.igv);
     const base = sum(withBreakdown, (d) => d.taxBase);
     const missing = docs.filter((d) => !d.concar);
+    const differ = docs.filter(concarDiffers);
+    const oldest = (xs: Doc[]) => xs.reduce((a, d) => (/^\d{6}$/.test(d.period) && (!a || d.period < a) ? d.period : a), '');
     return {
         net: sum(docs, (d) => d.total),
         count: docs.length,
@@ -134,8 +137,9 @@ export function kpis(all: Doc[], docs: Doc[], months: string[], period: string):
             registered: docs.length - missing.length,
             missing: missing.length,
             missingTotal: sum(missing, (d) => d.total),
-            oldestMissing: missing.reduce((a, d) => (/^\d{6}$/.test(d.period) && (!a || d.period < a) ? d.period : a), ''),
-            differ: docs.filter(concarDiffers).length,
+            oldestMissing: oldest(missing),
+            differ: differ.length,
+            oldestDiffer: oldest(differ),
         },
     };
 }

@@ -105,14 +105,24 @@ function lateBefore(now = new Date()): string {
 export function ConcarKpi({ k, cur }: K) {
     const c = k?.concar ?? null;
     const late = !!c?.oldestMissing && c.oldestMissing < lateBefore();
+    // An entry that does not match SUNAT and is still there after a month was forgotten: same red dot.
+    const lateDiffer = !!c?.oldestDiffer && c.oldestDiffer < lateBefore();
     return (
-        <Kpi label="Registrado en CONCAR" value={c && `${pct(c.registered, c.registered + c.missing)}%`} risk={late}>
+        <Kpi label="Registrado en CONCAR" value={c && `${pct(c.registered, c.registered + c.missing)}%`} risk={late || lateDiffer}>
             {c && (
                 <>
                     <KpiNote>
                         {thousands(c.registered)} de {thousands(c.registered + c.missing)} comprobantes
-                        {c.differ > 0 && <b className="text-warning-strong"> · {c.differ} con otro monto</b>}
                     </KpiNote>
+                    {c.differ > 0 && (
+                        <KpiNote>
+                            <b className="text-warning-strong">{thousands(c.differ)} con otro monto</b> · desde{' '}
+                            <b className={lateDiffer ? 'text-danger' : ''}>{monthLabel(c.oldestDiffer)}</b> ·{' '}
+                            <Link href="/factura?cv=compra&concar=diff" className="font-semibold text-primary">
+                                Ver
+                            </Link>
+                        </KpiNote>
+                    )}
                     {c.missing > 0 && (
                         <KpiNote>
                             {thousands(c.missing)} por registrar ({money(c.missingTotal, cur, true)}) · desde{' '}

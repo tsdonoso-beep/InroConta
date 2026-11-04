@@ -7,6 +7,8 @@ import {
     lineaDeFila,
     type SumasAsiento,
     periodoDeTabla,
+    PASADA_MAXIMA_MS,
+    sinCambios,
     tiposSunat,
     type FilaConcar,
     type LineaConcar,
@@ -163,5 +165,21 @@ describe('CONCAR entry', () => {
         const hoy = lineaDeFila(fila(), 202608, TIPOS, sumas({ hMn: 1480.01, igvDMn: 225.76 }));
         const d = diferenciasConcar(new Map([[antes.id, antes]]), [hoy], new Set([202608]));
         expect([d.guardar.length, d.cambios.length]).toEqual([1, 0]);
+    });
+});
+
+describe('sinCambios', () => {
+    const estado = { pasada: 1_000, huellas: { 202609: 'a', 202610: 'b' } };
+
+    it('stops only with the same months, the same fingerprints and a recent read', () => {
+        expect(sinCambios(estado, { 202609: 'a', 202610: 'b' }, 2_000)).toBe(true);
+        expect(sinCambios(estado, { 202609: 'a', 202610: 'c' }, 2_000)).toBe(false);
+        expect(sinCambios(estado, { 202609: 'a', 202610: 'b', 202611: 'd' }, 2_000)).toBe(false);
+        expect(sinCambios(estado, { 202610: 'b' }, 2_000)).toBe(false);
+    });
+
+    it('reads again without a state or after the hour', () => {
+        expect(sinCambios(null, { 202609: 'a' }, 2_000)).toBe(false);
+        expect(sinCambios(estado, { 202609: 'a', 202610: 'b' }, 1_000 + PASADA_MAXIMA_MS)).toBe(false);
     });
 });

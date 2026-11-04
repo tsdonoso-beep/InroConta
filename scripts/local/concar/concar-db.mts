@@ -8,6 +8,7 @@ import {
     claveAsiento,
     COLUMNAS_COMP,
     consultaAsientos,
+    consultaHuella,
     lineaDeFila,
     periodoDeTabla,
     tiposSunat,
@@ -32,6 +33,8 @@ export interface Concar {
     tipos(): Promise<Map<string, string>>;
     /** The register lines of a month, each with its document's total and IGV in the entry. */
     lineas(periodo: number, tipos: Map<string, string>): Promise<LineaConcar[]>;
+    /** One row that changes when the month's lines or entries change, without bringing them over. */
+    huella(periodo: number): Promise<string>;
     cerrar(): Promise<void>;
 }
 
@@ -53,9 +56,13 @@ export async function abrirConcar(empresa: string): Promise<Concar> {
     const tabla = (periodo: number) => `CT${empresa}COMP${String(periodo).slice(2)}`;
     // The entries are one table per YEAR (COMDaa); a month's register points to its own year's.
     const diarios = new Set((await consulta<{ name: string }>(`SELECT name FROM sys.tables WHERE name LIKE 'CT${empresa}COMD[0-9][0-9]'`)).map((f) => f.name));
-    async function asientos(periodo: number): Promise<Map<string, SumasAsiento>> {
+    const diarioDe = (periodo: number) => {
         const comd = `CT${empresa}COMD${String(periodo).slice(2, 4)}`;
-        if (!diarios.has(comd)) return new Map();
+        return diarios.has(comd) ? comd : null;
+    };
+    async function asientos(periodo: number): Promise<Map<string, SumasAsiento>> {
+        const comd = diarioDe(periodo);
+        if (!comd) return new Map();
         type Fila = SumasAsiento & { DSUBDIA: string; DCOMPRO: string; DTIPDOC: string; DNUMDOC: string };
         const filas = await consulta<Fila>(consultaAsientos(comd, tabla(periodo)));
         return new Map(filas.map((f) => [claveAsiento(f.DSUBDIA, f.DCOMPRO, f.DTIPDOC, f.DNUMDOC), f]));
@@ -73,6 +80,10 @@ export async function abrirConcar(empresa: string): Promise<Concar> {
         async lineas(periodo, tipos) {
             const [filas, suyos] = await Promise.all([consulta<FilaConcar>(`SELECT ${COLUMNAS_COMP} FROM ${tabla(periodo)}`), asientos(periodo)]);
             return filas.map((f) => lineaDeFila(f, periodo, tipos, suyos));
+        },
+        async huella(periodo) {
+            const [fila] = await consulta<{ huella: string }>(consultaHuella(diarioDe(periodo), tabla(periodo)));
+            return fila.huella;
         },
         cerrar: () => pool.close(),
     };

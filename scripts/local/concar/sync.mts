@@ -2,7 +2,8 @@
 // migration v2 017) so InroConta knows which comprobante is already registered in CONCAR.
 // Runs inside the office network (CONCAR is never exposed): Gabo's PC first, srvlx later.
 //
-//   pnpm concar:sync               quick pass: the last 3 month tables
+//   pnpm concar:sync               quick pass: the last 3 month tables, only if their fingerprint changed
+//   pnpm concar:sync --forzar      quick pass even if nothing changed
 //   pnpm concar:sync --completa    every month from CONCAR_DESDE (def. 202501); finds deletions there
 //   pnpm concar:sync --seco        reads and compares, writes nothing (also DEBUG=1); with --completa it
 //                                  also counts SUNAT's comprobantes still to register
@@ -10,9 +11,10 @@
 //
 // A March invoice can be registered in August: the link to the comprobante is by its key, never
 // by month. The quick pass only links the lines that have no comprobante yet (or that CONCAR
-// changed); the full pass links them all again. Report of each run: scripts/out/concar/.
+// changed); the full pass links them all again. In scripts/out/concar/: estado.json (what the last
+// saved pass saw) and a report of each run that changed something, kept for 30 days.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -21,7 +23,9 @@ import {
     enlazar,
     heredarEnlace,
     lineaDeRegistro,
+    sinCambios,
     type ComprobanteParaCruce,
+    type EstadoConcar,
     type LineaConcar,
 } from '../../../src/shared/lib/concar/registro.ts';
 import { allRows, baseV2, call, type Base } from '../oc/base.mts';
@@ -30,11 +34,15 @@ import { abrirConcar } from './concar-db.mts';
 const args = process.argv.slice(2);
 const COMPLETA = args.includes('--completa');
 const SECO = args.includes('--seco') || process.env.DEBUG === '1';
+const FORZAR = args.includes('--forzar');
 const MESES = Number(args.find((a) => a.startsWith('--meses='))?.split('=')[1] ?? 3);
 const DESDE = Number(process.env.CONCAR_DESDE ?? 202501);
 const EMPRESA_CONCAR = process.env.CONCAR_EMPRESA?.trim() || '0006';
 const EMPRESA_RUC = process.env.EMPRESA_RUC?.trim() || '20512201611';
 const LOTE = 2000;
+const DIR = join(process.cwd(), 'scripts', 'out', 'concar');
+const ARCHIVO_ESTADO = join(DIR, 'estado.json');
+const DIAS_REPORTE = 30;
 
 const trozos = <T,>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 /** No tolerance (Gabo, 04/11): any cent of total or IGV between the entry and SUNAT counts. */
@@ -107,14 +115,37 @@ async function guardar(sb: Base, d: ReturnType<typeof diferenciasConcar>, resume
     }
 }
 
+/** A missing or broken file only costs one full read. */
+function leerEstado(): EstadoConcar | null {
+    try {
+        return JSON.parse(readFileSync(ARCHIVO_ESTADO, 'utf8')) as EstadoConcar;
+    } catch {
+        return null;
+    }
+}
+
+function borrarReportesViejos() {
+    const limite = Date.now() - DIAS_REPORTE * 86_400_000;
+    for (const f of readdirSync(DIR)) if (f.startsWith('sync-') && statSync(join(DIR, f)).mtimeMs < limite) rmSync(join(DIR, f));
+}
+
 async function main() {
     const inicio = Date.now();
+    const sb = process.env.SUPABASE_URL_V2 ? baseV2() : null;
+    if (!sb) console.log('Sin SUPABASE_URL_V2: solo se lee CONCAR (no se enlaza ni se compara).');
     const concar = await abrirConcar(EMPRESA_CONCAR);
     const lineas: LineaConcar[] = [];
     let periodos: number[] = [];
+    const huellas: Record<string, string> = {};
     try {
         const todos = (await concar.periodos()).filter((p) => p >= DESDE);
         periodos = COMPLETA ? todos : todos.slice(-MESES);
+        // Before reading: a change that lands during the read shows up as a difference in the next pass.
+        for (const p of todos.slice(-MESES)) huellas[p] = await concar.huella(p);
+        if (sb && !COMPLETA && !SECO && !FORZAR && sinCambios(leerEstado(), huellas, inicio)) {
+            console.log(`Sin cambios en CONCAR (${Object.keys(huellas).join(', ')}): ${Date.now() - inicio} ms.`);
+            return;
+        }
         const tipos = await concar.tipos();
         for (const p of periodos) lineas.push(...(await concar.lineas(p, tipos)));
         console.log(
@@ -123,9 +154,6 @@ async function main() {
     } finally {
         await concar.cerrar();
     }
-
-    const sb = process.env.SUPABASE_URL_V2 ? baseV2() : null;
-    if (!sb) console.log('Sin SUPABASE_URL_V2: solo se lee CONCAR (no se enlaza ni se compara).');
 
     const antes = new Map<string, LineaConcar>();
     try {
@@ -176,13 +204,17 @@ async function main() {
     resumen.segundos = Math.round((Date.now() - inicio) / 100) / 10;
     console.log(SECO ? 'EN SECO (no se escribió nada):' : 'Guardado:', resumen);
 
-    const dir = join(process.cwd(), 'scripts', 'out', 'concar');
-    mkdirSync(dir, { recursive: true });
-    const archivo = join(dir, `sync-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-    const sinEnlace = lineas.filter((l) => !l.comprobanteId).slice(-300);
-    const conDiferencia = lineas.filter(difiere).slice(-300);
-    writeFileSync(archivo, JSON.stringify({ resumen, porMes, sunat, cambios: d.cambios.slice(0, 500), sinEnlace, conDiferencia }, null, 2));
-    console.log(`Reporte: ${archivo}`);
+    mkdirSync(DIR, { recursive: true });
+    // Only after saving: if the save fails, the next pass must read again.
+    if (sb && !SECO) writeFileSync(ARCHIVO_ESTADO, JSON.stringify({ pasada: inicio, huellas } satisfies EstadoConcar));
+    if (SECO || COMPLETA || d.guardar.length || d.borrar.length) {
+        const archivo = join(DIR, `sync-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+        const sinEnlace = lineas.filter((l) => !l.comprobanteId).slice(-300);
+        const conDiferencia = lineas.filter(difiere).slice(-300);
+        writeFileSync(archivo, JSON.stringify({ resumen, porMes, sunat, cambios: d.cambios.slice(0, 500), sinEnlace, conDiferencia }, null, 2));
+        console.log(`Reporte: ${archivo}`);
+    }
+    borrarReportesViejos();
 }
 
 main().catch((e) => {

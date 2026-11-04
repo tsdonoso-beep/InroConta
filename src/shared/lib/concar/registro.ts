@@ -158,6 +158,32 @@ export function consultaAsientos(comd: string, comp: string): string {
     );
 }
 
+/** A one-row fingerprint of a month: the register's lines and what the sums of consultaAsientos read from the entries. */
+export function consultaHuella(comd: string | null, comp: string): string {
+    const registro = `(SELECT CAST(COUNT(*) AS varchar(12)) + ':' + CAST(ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(${COLUMNAS_COMP})), 0) AS varchar(12)) FROM ${comp})`;
+    if (!comd) return `SELECT ${registro} AS huella`;
+    const asientos =
+        `(SELECT CAST(COUNT(*) AS varchar(12)) + ':' + CAST(ISNULL(CHECKSUM_AGG(BINARY_CHECKSUM(d.DSUBDIA, d.DCOMPRO, d.DTIPDOC, d.DNUMDOC, d.DCUENTA, d.DDH, d.DMNIMPOR, d.DUSIMPOR)), 0) AS varchar(12)) ` +
+        `FROM ${comd} d WHERE EXISTS (SELECT 1 FROM ${comp} c WHERE c.VT_SUBDIA = d.DSUBDIA AND c.VT_COMPRO = d.DCOMPRO))`;
+    return `SELECT ${registro} + '|' + ${asientos} AS huella`;
+}
+
+/** What the last saved pass saw: when it ran, and the fingerprint of each month it read. */
+export interface EstadoConcar {
+    pasada: number;
+    huellas: Record<string, string>;
+}
+
+/** A fingerprint can't see everything (and SUNAT's comprobantes arrive on their own): read in full at least this often. */
+export const PASADA_MAXIMA_MS = 60 * 60 * 1000;
+
+/** True when the quick pass can stop: the same months with the same fingerprints, and a real read within the hour. */
+export function sinCambios(estado: EstadoConcar | null, huellas: Record<string, string>, ahora: number): boolean {
+    if (!estado || ahora - estado.pasada >= PASADA_MAXIMA_MS) return false;
+    const meses = Object.keys(huellas);
+    return meses.length === Object.keys(estado.huellas).length && meses.every((m) => estado.huellas[m] === huellas[m]);
+}
+
 /** Where a register line and its document's sums meet: subdiario|asiento|type|SERIE-NÚMERO. */
 export const claveAsiento = (subdia: unknown, compro: unknown, tipdoc: unknown, nrodoc: unknown) => [subdia, compro, tipdoc, nrodoc].map(limpio).join('|');
 

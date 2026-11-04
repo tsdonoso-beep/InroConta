@@ -57,8 +57,12 @@ export interface Doc {
     fuelItem: string;
     /** Where it is in CONCAR («11-080001 (ago 2026)»); '' when it is not there yet (or it is a sale). */
     concar: string;
-    /** |CONCAR total| minus |SUNAT total|, same currency; null when it can't be compared. */
+    /** |CONCAR entry total| minus |SUNAT total|, same currency; null when it can't be compared. */
     concarDiff: number | null;
+    /** |CONCAR entry IGV| minus |SUNAT IGV|. */
+    concarIgvDiff: number | null;
+    /** What CONCAR's purchase register shows when it is not the entry's total (0 for the exonerated); null otherwise. */
+    concarRegister: number | null;
     /** A DUA's full number, aduana-año-régimen-número («118-2026-10-132827»); '' for anything else. */
     duaNumber: string;
 }

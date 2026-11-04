@@ -7,8 +7,8 @@ import type { Doc, DocKind, Origin } from '../entities/Doc.ts';
 export type DocSort = 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc' | 'number';
 /** with: names a vehicle plate · fuel: fuel, with or without · fuel-without: fuel that names none (it does not support the expense). */
 export type PlateFilter = '' | 'with' | 'fuel' | 'fuel-without';
-/** in: registered in CONCAR · missing: a purchase not registered yet · diff: registered with another amount. */
-export type ConcarFilter = '' | 'in' | 'missing' | 'diff';
+/** in: registered in CONCAR · missing: a purchase not registered yet · diff: registered with another amount · round: only CONCAR's IGV rounding. */
+export type ConcarFilter = '' | 'in' | 'missing' | 'diff' | 'round';
 
 export interface DocListFilter {
     /** A period code (src/shared/period.ts), applied to the date of issue; '' = every date. */
@@ -62,8 +62,26 @@ function plateOk(d: Doc, f: PlateFilter): boolean {
     }
 }
 
-/** From 5 céntimos: below that it is rounding. */
-export const concarDiffers = (d: Doc) => d.concarDiff !== null && Math.abs(d.concarDiff) >= 0.05;
+const cents = (x: number) => Math.round(x * 100) / 100;
+
+/**
+ * CONCAR does not copy the supplier's IGV: it divides the total by 1 + the rate, rounds the base and
+ * leaves the rest as IGV, so it can be a cent off the XML (1425 → 1207.63 + 217.37 where the
+ * supplier wrote 1207.62 + 217.38). True when the total matches and the entry's IGV is exactly
+ * that recalculation: not tolerance, the same rule CONCAR applies. 151 of 222 in 2026 (04/11).
+ */
+export function concarRounding(d: Doc): boolean {
+    // Rounding the base once moves the IGV one cent at most: more is something else (a bag tax in the total…).
+    if (d.concarDiff !== 0 || !d.concarIgvDiff || Math.abs(d.concarIgvDiff) > 0.01 || d.igv === null) return false;
+    const total = Math.abs(d.total);
+    const igv = Math.abs(d.igv);
+    // The supplier's own rate: CONCAR using another one (10 % on an 18 % invoice) is an error, not rounding.
+    const rate = [0.18, 0.105, 0.1].reduce((a, r) => (Math.abs(igv / (total - igv) - r) < Math.abs(igv / (total - igv) - a) ? r : a));
+    return cents(total - cents(total / (1 + rate))) === cents(igv + d.concarIgvDiff);
+}
+
+/** The entry in CONCAR and SUNAT differ in total or IGV, beyond CONCAR's own rounding. No tolerance (Gabo, 04/11/2026). */
+export const concarDiffers = (d: Doc) => !!d.concarDiff || (!!d.concarIgvDiff && !concarRounding(d));
 
 function concarOk(d: Doc, f: ConcarFilter): boolean {
     switch (f) {
@@ -73,6 +91,8 @@ function concarOk(d: Doc, f: ConcarFilter): boolean {
             return d.origin === 'compra' && !d.concar;
         case 'diff':
             return concarDiffers(d);
+        case 'round':
+            return concarRounding(d);
         default:
             return true;
     }

@@ -170,16 +170,25 @@ function withholdingColumns(rows: Row[], hasDetraction: boolean) {
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** Where a comprobante is in CONCAR (one line nearly always; a few documents go in two). */
-function concarColumns(lines: Row[]): { concar: string | null; concarDiferencia: number | null } {
-    if (!lines.length) return { concar: null, concarDiferencia: null };
+type ConcarColumns = Pick<FilaDetalleCpe, 'concar' | 'concarDiferencia' | 'concarDiferenciaIgv' | 'concarRegistro'>;
+
+/**
+ * Where a comprobante is in CONCAR (one line nearly always; a few documents go in two) and how its
+ * entry differs from SUNAT (migration v2 018). The register's own total only when it says
+ * something else than the entry (0 for what was registered as exonerated).
+ */
+function concarColumns(lines: Row[]): ConcarColumns {
+    if (!lines.length) return { concar: null, concarDiferencia: null, concarDiferenciaIgv: null, concarRegistro: null };
     const where = lines.map((l) => {
         const p = Number(l.periodo);
         return `${s(l.asiento)} (${MONTHS[(p % 100) - 1] ?? '?'} ${Math.floor(p / 100)})`;
     });
-    // Two lines of one document split its amount: only one line says what the difference is.
-    const diff = lines.length === 1 ? n(lines[0].diferencia) : null;
-    return { concar: where.join(' / '), concarDiferencia: diff };
+    // Two lines of one document either share its entry (same difference) or split its amount (none is the document's).
+    const same = (k: string) => (lines.every((l) => n(l[k]) === n(lines[0][k])) ? n(lines[0][k]) : null);
+    const entry = same('total_asiento');
+    const register = lines.reduce((a, l) => a + Math.abs(Number(l.total ?? 0)), 0);
+    const shown = entry !== null && Math.abs(Math.abs(entry) - register) >= 0.005 ? Math.round(register * 100) / 100 : null;
+    return { concar: where.join(' / '), concarDiferencia: same('diferencia'), concarDiferenciaIgv: same('diferencia_igv'), concarRegistro: shown };
 }
 
 /** COMEX's DUA texts and their OC: the IMPO - DUAS rows and the DAM column of the STATUS. */

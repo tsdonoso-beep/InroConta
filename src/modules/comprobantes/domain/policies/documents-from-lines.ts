@@ -131,6 +131,8 @@ export function documentsFromLines(rows: FilaDetalleCpe[]): Doc[] {
             fuelItem: fuel.get(key) ?? '',
             concar: text(f.concar),
             concarDiff: f.concarDiferencia ?? null,
+            concarIgvDiff: f.concarDiferenciaIgv ?? null,
+            concarRegister: f.concarRegistro ?? null,
             duaNumber: kind === 'U' ? text(f.duaNumero) : '',
         });
     }

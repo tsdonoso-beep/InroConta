@@ -61,6 +61,8 @@ export function encodeDocs(s: DocsSnapshot): WireDocs {
             code(d.concar),
             d.concarDiff,
             code(d.duaNumber),
+            d.concarIgvDiff,
+            d.concarRegister,
         ];
     });
     return { v: 1, lines: s.lines, readAt: s.readAt, dict, rows };
@@ -88,7 +90,9 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
         const typeName = t(r[i++] ?? null);
         const concar = t(r[i++] ?? null);
         const concarDiff = r[i++] ?? null;
-        const duaNumber = t(r[i] ?? null);
+        const duaNumber = t(r[i++] ?? null);
+        const concarIgvDiff = r[i++] ?? null;
+        const concarRegister = r[i] ?? null;
         return {
             ...text,
             origin: text.origin as Origin,
@@ -110,6 +114,8 @@ export function decodeDocs(w: WireDocs): DocsSnapshot {
             concar,
             concarDiff,
             duaNumber,
+            concarIgvDiff,
+            concarRegister,
         } satisfies Doc;
     });
     return { docs, lines: w.lines, readAt: w.readAt };

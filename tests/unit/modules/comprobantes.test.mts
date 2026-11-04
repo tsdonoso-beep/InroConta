@@ -81,7 +81,8 @@ describe('summary', () => {
                 .map((d) => d.period)
                 .sort()[0],
         );
-        expect(k.concar.differ).toBe(0);
+        // No tolerance: a cent between the entry and SUNAT is a difference.
+        expect(k.concar.differ).toBe(1);
     });
 
     it('compares a month with the previous one', () => {

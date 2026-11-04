@@ -66,7 +66,7 @@ export async function readDetailSource(sb: SupabaseClient, companyRuc: string): 
             'retencion_id,tipo,serie,numero,numero_pago,comprobante_id,fecha_pago,monto_retenido,retencion:retencion_id(serie,numero,estado,sentido,pdf_drive_id,xml_drive_id)',
             (q) => q.not('comprobante_id', 'is', null).order('retencion_id').order('tipo').order('serie').order('numero').order('numero_pago'),
         ),
-        read('concar_registro', 'id,comprobante_id,periodo,asiento,diferencia', (q) =>
+        read('concar_registro', 'id,comprobante_id,periodo,asiento,total,total_asiento,diferencia,diferencia_igv', (q) =>
             q.eq('empresa_ruc', companyRuc).not('comprobante_id', 'is', null).order('id'),
         ),
         read('orden_compra_dua', 'orden_compra_id,dua,orden:orden_compra_id!inner(empresa_ruc)', (q) =>

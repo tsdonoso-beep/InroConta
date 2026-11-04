@@ -98,8 +98,12 @@ export interface FilaDetalleCpe {
     clienteNombre?: string | null;
     /** Dónde está en CONCAR: «11-080001 (ago 2026)», varias con « / »; null si aún no está (migración v2 017). Sin columna en la hoja. */
     concar?: string | null;
-    /** |total en CONCAR| menos |total del comprobante|; null si no se puede comparar. */
+    /** |total del asiento en CONCAR| menos |total del comprobante|; null si no se puede comparar (migración v2 018). */
     concarDiferencia?: number | null;
+    /** |IGV del asiento| menos |IGV del comprobante|. */
+    concarDiferenciaIgv?: number | null;
+    /** Lo que muestra el Registro de Compras de CONCAR, solo si no es lo del asiento (0 en lo exonerado). */
+    concarRegistro?: number | null;
     /** De una DUA: aduana-año-régimen-número (el régimen solo si COMEX lo escribió). */
     duaNumero?: string | null;
 }

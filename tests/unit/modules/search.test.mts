@@ -41,6 +41,8 @@ const doc = (p: Partial<Doc>): Doc => ({
     typeName: '',
     concar: '',
     concarDiff: null,
+    concarIgvDiff: null,
+    concarRegister: null,
     duaNumber: '',
     ...p,
 });

@@ -3,11 +3,11 @@
 // One invoice found by Buscar factura: date, number, party, total, OC and its files; a click
 // opens its detail. The row of buscarFacturas (VistaEjecutivaPagina.html).
 import type { MouseEvent } from 'react';
-import { concarDiffers, type Doc } from '../../../modules/comprobantes/application/views.ts';
+import type { Doc } from '../../../modules/comprobantes/application/views.ts';
 import { Chip } from '../../../shared/ui/card.tsx';
 import { driveFile, money, monthLabel } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
-import { ConcarMark } from '../_comprobantes/concar-mark.tsx';
+import { ConcarMark, concarWide } from '../_comprobantes/concar-mark.tsx';
 import type { RucIndex } from '../_lib/stores.ts';
 import { GoodTaxpayerMark } from '../_ruc/taxpayer-card.tsx';
 import { InvoiceDetail } from './invoice-detail.tsx';
@@ -74,7 +74,7 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                             ? `${KIND_NAME.U}${d.duaNumber ? ` ${d.duaNumber}` : ''}`
                             : `${d.typeName || KIND_NAME[d.kind]} · ${d.origin === 'venta' ? 'emitida' : 'recibida'}`}
                     </div>
-                    {!concarDiffers(d) && <ConcarMark d={d} />}
+                    {!concarWide(d) && <ConcarMark d={d} />}
                     {(d.plate || d.fuel) && (
                         <div className="mt-1 flex flex-wrap gap-1">
                             {d.plate ? (
@@ -112,8 +112,8 @@ export function InvoiceRow({ d, idx, open, onToggle }: { d: Doc; idx: RucIndex; 
                     ) : null}
                 </div>
                 <Files d={d} />
-                {/* Both amounts and the difference need the row's width, not the number's column. */}
-                {concarDiffers(d) && (
+                {/* Amounts need the row's width, not the number's column. */}
+                {concarWide(d) && (
                     <div className="col-span-full lg:col-start-2">
                         <ConcarMark d={d} />
                     </div>

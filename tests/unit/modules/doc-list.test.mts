@@ -2,7 +2,16 @@
 // filters, order and sums.
 import { describe, expect, it } from 'vitest';
 import type { Doc } from '../../../src/modules/comprobantes/domain/entities/Doc.ts';
-import { DOC_LIST_DEFAULT, filterDocs, isFiltered, issueMonths, listDocs, sumsByCurrency } from '../../../src/modules/comprobantes/domain/policies/doc-list.ts';
+import {
+    concarDiffers,
+    concarRounding,
+    DOC_LIST_DEFAULT,
+    filterDocs,
+    isFiltered,
+    issueMonths,
+    listDocs,
+    sumsByCurrency,
+} from '../../../src/modules/comprobantes/domain/policies/doc-list.ts';
 
 const doc = (p: Partial<Doc>): Doc => ({
     period: '202609',
@@ -37,6 +46,8 @@ const doc = (p: Partial<Doc>): Doc => ({
     typeName: '',
     concar: '',
     concarDiff: null,
+    concarIgvDiff: null,
+    concarRegister: null,
     duaNumber: '',
     ...p,
 });
@@ -115,5 +126,19 @@ describe('filterDocs: CONCAR', () => {
         expect(numbers(filterDocs(docs, { ...DOC_LIST_DEFAULT, concar: 'missing' }))).toEqual(['F020-3']);
         expect(numbers(filterDocs(docs, { ...DOC_LIST_DEFAULT, concar: 'diff' }))).toEqual(['F020-2']);
         expect(isFiltered({ ...DOC_LIST_DEFAULT, concar: 'missing' })).toBe(true);
+    });
+});
+
+describe('CONCAR rounding', () => {
+    it('recognizes the IGV CONCAR recalculates from the total, and nothing else', () => {
+        // F001-18178: the supplier wrote 1207.62 + 217.38; CONCAR divides by 1.18 and keeps 217.37.
+        const rounded = doc({ total: 1425, igv: 217.38, concar: '11-010237 (ene 2026)', concarDiff: 0, concarIgvDiff: -0.01 });
+        // FW01-1232, a restaurant at 10 %: 480 → 436.36 + 43.64 in CONCAR, 43.63 in the XML.
+        const restaurant = doc({ total: 480, igv: 43.63, concar: '11-010491 (ene 2026)', concarDiff: 0, concarIgvDiff: 0.01 });
+        // F001-6494: CONCAR took 10 % on an 18 % invoice; F001-4079 (Volvito): the total itself differs.
+        const wrongIgv = doc({ total: 22, igv: 3.36, concar: '11-1 (oct 2026)', concarDiff: 0, concarIgvDiff: -1.36 });
+        const volvito = doc({ total: 17, igv: 1.62, concar: '11-060491 (jun 2026)', concarDiff: -6.41, concarIgvDiff: 0 });
+        expect([rounded, restaurant, wrongIgv, volvito].map(concarRounding)).toEqual([true, true, false, false]);
+        expect([rounded, restaurant, wrongIgv, volvito].map(concarDiffers)).toEqual([false, false, true, true]);
     });
 });

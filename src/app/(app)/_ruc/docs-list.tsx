@@ -47,6 +47,7 @@ const CONCAR: { value: ConcarFilter; label: string }[] = [
     { value: 'in', label: 'En CONCAR' },
     { value: 'missing', label: 'Falta en CONCAR' },
     { value: 'diff', label: 'En CONCAR con otro monto' },
+    { value: 'round', label: 'En CONCAR con IGV redondeado' },
 ];
 const FLAGS: { value: DocFlag; label: string }[] = [
     { value: 'observed', label: 'SSCO, no activo o no habido' },

@@ -59,6 +59,9 @@ funciona cada pieza está en `GUIA-DEL-REPOSITORIO.md` y `docs/apps-script.md`.
 - [ ] Rendiciones en «Buscar factura».
 - [ ] CONCAR (carga masiva de setiembre con la tabla de Rosa): retomar cuando el usuario lo indique; necesita los
       títulos de columnas de la tabla y el registro del CONCAR (enero a la fecha).
+- [ ] Chequeo «¿ya está en CONCAR?» (30/10/2026): leer `RSCONCAR.dbo.CT0006COMDyy` en el SQL Server de la oficina
+      (`192.168.2.223`) con un login de solo lectura, con la lógica de W17 del PHP de Roberto. Se corre cuando se
+      quiera y por cron en la laptop Linux `srvlx`; sube el resultado a la base. Requiere estar en la oficina.
 - [ ] IGV declarado de un mes (PDT 621) para cerrar el cuadre de ventas.
 
 **En pausa / no tocar**

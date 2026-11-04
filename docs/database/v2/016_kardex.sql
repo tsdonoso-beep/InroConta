@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════
 -- 016 · EL KARDEX COMPLETO Y SU SEGUIMIENTO DIARIO
---
+--done
 -- Contabilidad (reunión del 27/10/2026): lo que cuenta es el cierre
 -- mensual, pero el kardex de Almacén se sigue tocando después (del 1 al 5
 -- del mes siguiente, y a veces meses atrás). José cuadra el kardex al

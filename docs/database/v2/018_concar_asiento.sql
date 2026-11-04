@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════
 -- 018 · CONCAR: EL ASIENTO, NO SOLO EL REGISTRO DE COMPRAS
---
+--done
 -- El Registro de Compras de CONCAR (`CT0006COMPaamm`, lo que copia la 017)
 -- no siempre trae el total del documento: deja en 0 lo exonerado o inafecto,
 -- muestra solo una parte si el gasto se repartió en otras cuentas y, cuando

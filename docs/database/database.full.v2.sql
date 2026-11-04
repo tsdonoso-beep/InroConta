@@ -1,7 +1,7 @@
 -- ════════════════════════════════════════════════════════════════
 -- database.full.v2.sql — GENERADO, no editar a mano (pnpm db:consolidar --v2)
 -- 18 migraciones: 001_nucleo.sql → 018_concar_asiento.sql
--- huella: f044c0079dce908b
+-- huella: 7fb830a4ce647be5
 --
 -- Aplicar sobre una base VACÍA (proyecto nuevo de Supabase): SQL Editor →
 -- pegar todo → Run. Para una base existente, aplicar solo las migraciones
@@ -4295,7 +4295,7 @@ notify pgrst, 'reload schema';
 
 -- ════════════════════════════════════════════════════════════════
 -- 015 · LA PLACA DEL VEHÍCULO
---
+--done
 -- Contabilidad (reunión del 27/10/2026) quiere ver qué gastos van a qué
 -- vehículo y cuáles de combustible no traen placa (sin ella no sustentan
 -- gasto ni crédito fiscal). El lector del XML ya la saca
@@ -4447,7 +4447,7 @@ notify pgrst, 'reload schema';
 
 -- ════════════════════════════════════════════════════════════════
 -- 016 · EL KARDEX COMPLETO Y SU SEGUIMIENTO DIARIO
---
+--done
 -- Contabilidad (reunión del 27/10/2026): lo que cuenta es el cierre
 -- mensual, pero el kardex de Almacén se sigue tocando después (del 1 al 5
 -- del mes siguiente, y a veces meses atrás). José cuadra el kardex al
@@ -4572,7 +4572,7 @@ notify pgrst, 'reload schema';
 
 -- ════════════════════════════════════════════════════════════════
 -- 017 · LO QUE YA ESTÁ EN CONCAR
---
+--done
 -- Contabilidad registra las compras en CONCAR (programa cerrado, base
 -- RSCONCAR en el SQL Server de la oficina). Para saber qué comprobante de
 -- SUNAT ya está registrado y no volver a subirlo, el robot
@@ -4663,7 +4663,7 @@ notify pgrst, 'reload schema';
 
 -- ════════════════════════════════════════════════════════════════
 -- 018 · CONCAR: EL ASIENTO, NO SOLO EL REGISTRO DE COMPRAS
---
+--done
 -- El Registro de Compras de CONCAR (`CT0006COMPaamm`, lo que copia la 017)
 -- no siempre trae el total del documento: deja en 0 lo exonerado o inafecto,
 -- muestra solo una parte si el gasto se repartió en otras cuentas y, cuando

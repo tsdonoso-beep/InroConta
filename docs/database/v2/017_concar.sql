@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════
 -- 017 · LO QUE YA ESTÁ EN CONCAR
---
+--done
 -- Contabilidad registra las compras en CONCAR (programa cerrado, base
 -- RSCONCAR en el SQL Server de la oficina). Para saber qué comprobante de
 -- SUNAT ya está registrado y no volver a subirlo, el robot

@@ -1,6 +1,6 @@
 -- ════════════════════════════════════════════════════════════════
 -- 015 · LA PLACA DEL VEHÍCULO
---
+--done
 -- Contabilidad (reunión del 27/10/2026) quiere ver qué gastos van a qué
 -- vehículo y cuáles de combustible no traen placa (sin ella no sustentan
 -- gasto ni crédito fiscal). El lector del XML ya la saca

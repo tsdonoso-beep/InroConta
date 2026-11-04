@@ -37,13 +37,15 @@ const EMPRESA_RUC = process.env.EMPRESA_RUC?.trim() || '20512201611';
 const LOTE = 2000;
 
 const trozos = <T,>(xs: T[], n: number): T[][] => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+/** No tolerance (Gabo, 04/11): any cent of total or IGV between the entry and SUNAT counts. */
+const difiere = (l: LineaConcar) => !!l.diferencia || !!l.diferenciaIgv;
 
 /** The comprobantes (received) of the RUCs CONCAR mentions: the only ones a line can link to. */
 async function comprobantesDe(sb: Base, rucs: string[]): Promise<ComprobanteParaCruce[]> {
     const out: ComprobanteParaCruce[] = [];
     for (const t of trozos(rucs, 150))
         out.push(
-            ...(await allRows<ComprobanteParaCruce>(sb, 'comprobante', 'id, emisor_ruc, tipo, serie, numero, moneda, total', ['id'], (q) =>
+            ...(await allRows<ComprobanteParaCruce>(sb, 'comprobante', 'id, emisor_ruc, tipo, serie, numero, moneda, total, igv', ['id'], (q) =>
                 q.eq('empresa_ruc', EMPRESA_RUC).eq('origen', 'RECIBIDO').in('emisor_ruc', t),
             )),
         );
@@ -149,7 +151,7 @@ async function main() {
             lineas: ls.length,
             enlazadas: ls.filter((l) => l.comprobanteId).length,
             sinTipoSunat: ls.filter((l) => !/^\d{2}$/.test(l.llave.split('|')[1])).length,
-            conDiferencia: ls.filter((l) => l.diferencia != null && Math.abs(l.diferencia) >= 0.05).length,
+            conDiferencia: ls.filter(difiere).length,
         };
     });
     const resumen = {
@@ -178,7 +180,7 @@ async function main() {
     mkdirSync(dir, { recursive: true });
     const archivo = join(dir, `sync-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
     const sinEnlace = lineas.filter((l) => !l.comprobanteId).slice(-300);
-    const conDiferencia = lineas.filter((l) => l.diferencia != null && Math.abs(l.diferencia) >= 0.05).slice(-300);
+    const conDiferencia = lineas.filter(difiere).slice(-300);
     writeFileSync(archivo, JSON.stringify({ resumen, porMes, sunat, cambios: d.cambios.slice(0, 500), sinEnlace, conDiferencia }, null, 2));
     console.log(`Reporte: ${archivo}`);
 }

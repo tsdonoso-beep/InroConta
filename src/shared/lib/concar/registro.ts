@@ -13,6 +13,8 @@ export interface FilaConcar {
     VT_TIPDOC: string;
     VT_SERDOC: string;
     VT_NUMDOC: string;
+    /** «SERIE-NÚMERO» as the entry writes it (DNUMDOC): the way to the document's own lines there. */
+    VT_NRODOC: string;
     VT_CODANE: string;
     VT_RUC: string;
     VT_CODMON: string;
@@ -38,7 +40,7 @@ export interface FilaConcar {
 
 /** Every column the sync reads, in the order of FilaConcar. */
 export const COLUMNAS_COMP =
-    'VT_SUBDIA, VT_COMPRO, VT_CSECUE, VT_TIPDOC, VT_SERDOC, VT_NUMDOC, VT_CODANE, VT_RUC, VT_CODMON, VT_MNTOTAL, ' +
+    'VT_SUBDIA, VT_COMPRO, VT_CSECUE, VT_TIPDOC, VT_SERDOC, VT_NUMDOC, VT_NRODOC, VT_CODANE, VT_RUC, VT_CODMON, VT_MNTOTAL, ' +
     'VT_USIMPOR, VT_MNAFEC, VT_MNINAF, VT_MNIGV, VT_ISC, VT_OTTRIB, VT_MNICBPE, VT_MNBAIMR, VT_MNIGVR, VT_USAFEC, ' +
     'VT_USINAF, VT_USIGV, VT_USISC, VT_USOTTR, VT_USICBPE, VT_USBAIMR, VT_USIGVR';
 
@@ -57,15 +59,21 @@ export interface LineaConcar {
     llave: string;
     /** PEN / USD */
     moneda: string;
-    /** In the document's currency. */
+    /** What CONCAR's purchase register shows, in the document's currency (0 for what was registered as exonerated). */
     total: number;
+    /** The document's total in its entry (migration v2 018); null when the entry was not found. */
+    totalAsiento: number | null;
+    /** The IGV in its entry (account 40111…). */
+    igvAsiento: number | null;
     comprobanteId: string | null;
-    /** |CONCAR total| minus |SUNAT total|, same currency; null when it can't be compared. */
+    /** |entry total (or register total, without entry)| minus |SUNAT total|, same currency; null when it can't be compared. */
     diferencia: number | null;
+    /** |entry IGV| minus |SUNAT IGV|: what matters when the IGV is declared. */
+    diferenciaIgv: number | null;
 }
 
 /** What CONCAR can change in a line (the rest is the id, or ours: the link and the difference). */
-export const CAMPOS_CONCAR = ['llave', 'moneda', 'total'] as const satisfies readonly (keyof LineaConcar)[];
+export const CAMPOS_CONCAR = ['llave', 'moneda', 'total', 'totalAsiento', 'igvAsiento'] as const satisfies readonly (keyof LineaConcar)[];
 
 const MONEDA: Record<string, string> = { MN: 'PEN', US: 'USD' };
 
@@ -105,20 +113,85 @@ export function periodoDeTabla(tabla: string): number {
 export const llaveComprobante = (c: { emisor_ruc: string; tipo: string; serie: string; numero: string }) =>
     [c.emisor_ruc, c.tipo, c.serie.toUpperCase(), normalizarNumero(c.numero) ?? ''].join('|');
 
-export function lineaDeFila(f: FilaConcar, periodo: number, tipos: Map<string, string>): LineaConcar {
+/**
+ * The sums of one document's lines in its entry (CT0006COMDaa), by side, in soles and in dollars.
+ * `h`/`d`: the accounts owed to the supplier (POR_PAGAR); `igvD`/`igvH`: the IGV (40111…).
+ */
+export interface SumasAsiento {
+    hMn: number;
+    dMn: number;
+    hUs: number;
+    dUs: number;
+    igvDMn: number;
+    igvHMn: number;
+    igvDUs: number;
+    igvHUs: number;
+}
+
+/**
+ * What the company owes the supplier for the document: 421… invoices, 424… fees, 431… related
+ * companies, and 4017… the income tax withheld from a fee receipt (part of its gross amount). Not
+ * every credit line: an advance applied (422…), the stock variation (611…) or a rounding (639…)
+ * also go there and are not the document's total.
+ */
+const POR_PAGAR = ['421', '424', '431', '4017'];
+
+/** The sums of every document in one month's entries: one row per subdiario, asiento, type and number. */
+export function consultaAsientos(comd: string, comp: string): string {
+    const resto = `(${POR_PAGAR.map((c) => `d.DCUENTA LIKE '${c}%'`).join(' OR ')})`;
+    const igv = `d.DCUENTA LIKE '40111%'`;
+    const sum = (lado: string, cuentas: string, col: string, as: string) => `SUM(CASE WHEN d.DDH = '${lado}' AND ${cuentas} THEN d.${col} ELSE 0 END) AS ${as}`;
+    const sumas = [
+        sum('H', resto, 'DMNIMPOR', 'hMn'),
+        sum('D', resto, 'DMNIMPOR', 'dMn'),
+        sum('H', resto, 'DUSIMPOR', 'hUs'),
+        sum('D', resto, 'DUSIMPOR', 'dUs'),
+        sum('D', igv, 'DMNIMPOR', 'igvDMn'),
+        sum('H', igv, 'DMNIMPOR', 'igvHMn'),
+        sum('D', igv, 'DUSIMPOR', 'igvDUs'),
+        sum('H', igv, 'DUSIMPOR', 'igvHUs'),
+    ];
+    return (
+        `SELECT d.DSUBDIA, d.DCOMPRO, d.DTIPDOC, RTRIM(d.DNUMDOC) AS DNUMDOC, ${sumas.join(', ')} FROM ${comd} d ` +
+        `WHERE EXISTS (SELECT 1 FROM ${comp} c WHERE c.VT_SUBDIA = d.DSUBDIA AND c.VT_COMPRO = d.DCOMPRO) ` +
+        `GROUP BY d.DSUBDIA, d.DCOMPRO, d.DTIPDOC, RTRIM(d.DNUMDOC)`
+    );
+}
+
+/** Where a register line and its document's sums meet: subdiario|asiento|type|SERIE-NÚMERO. */
+export const claveAsiento = (subdia: unknown, compro: unknown, tipdoc: unknown, nrodoc: unknown) => [subdia, compro, tipdoc, nrodoc].map(limpio).join('|');
+
+/**
+ * The document's total and IGV in its entry. What is owed to the supplier goes on the credit side
+ * (on the debit side in a credit note) and the IGV on the other: that side is the total even when
+ * the register shows 0 or only the part it recognizes.
+ */
+export function asientoDe(s: SumasAsiento | undefined, nota: boolean, moneda: string): { total: number | null; igv: number | null } {
+    if (!s) return { total: null, igv: null };
+    const [h, d, igvD, igvH] = moneda === 'USD' ? [s.hUs, s.dUs, s.igvDUs, s.igvHUs] : [s.hMn, s.dMn, s.igvDMn, s.igvHMn];
+    const total = suma(nota ? d : h);
+    return total ? { total, igv: suma(nota ? igvH - igvD : igvD - igvH) } : { total: null, igv: null };
+}
+
+export function lineaDeFila(f: FilaConcar, periodo: number, tipos: Map<string, string>, asientos?: Map<string, SumasAsiento>): LineaConcar {
     const tipoConcar = limpio(f.VT_TIPDOC).toUpperCase();
+    const tipo = tipos.get(tipoConcar) ?? tipoConcar;
     const moneda = MONEDA[limpio(f.VT_CODMON)] ?? limpio(f.VT_CODMON);
     const t = totales(f);
     const pk = [f.VT_SUBDIA, f.VT_COMPRO, f.VT_CSECUE, f.VT_TIPDOC, f.VT_SERDOC, f.VT_NUMDOC, f.VT_CODANE].map(limpio);
+    const a = asientoDe(asientos?.get(claveAsiento(f.VT_SUBDIA, f.VT_COMPRO, f.VT_TIPDOC, f.VT_NRODOC)), tipo === '07', moneda);
     return {
         id: [String(periodo).slice(2), ...pk].join('|'),
         periodo,
         asiento: `${pk[0]}-${pk[1]}`,
-        llave: llaveComprobante({ emisor_ruc: limpio(f.VT_RUC), tipo: tipos.get(tipoConcar) ?? tipoConcar, serie: pk[4], numero: pk[5] }),
+        llave: llaveComprobante({ emisor_ruc: limpio(f.VT_RUC), tipo, serie: pk[4], numero: pk[5] }),
         moneda,
         total: moneda === 'USD' ? t.usd : t.pen,
+        totalAsiento: a.total,
+        igvAsiento: a.igv,
         comprobanteId: null,
         diferencia: null,
+        diferenciaIgv: null,
     };
 }
 
@@ -130,6 +203,7 @@ export interface ComprobanteParaCruce {
     numero: string;
     moneda: string | null;
     total: number | null;
+    igv: number | null;
 }
 
 /**
@@ -142,22 +216,29 @@ export function heredarEnlace(lineas: LineaConcar[], antes: Map<string, LineaCon
         if (!b?.comprobanteId || CAMPOS_CONCAR.some((k) => b[k] !== l[k])) return true;
         l.comprobanteId = b.comprobanteId;
         l.diferencia = b.diferencia;
+        l.diferenciaIgv = b.diferenciaIgv;
         return false;
     });
 }
 
-/** Each line with the id of its comprobante and the amount difference (in place). */
+// Credit notes go negative in CONCAR and positive in the XML: amounts are compared without sign.
+const dif = (concar: number, sunat: number) => Math.round((Math.abs(concar) - Math.abs(sunat)) * 100) / 100;
+
+/** Each line with the id of its comprobante and its differences with SUNAT (in place): the entry's, or the register's without one. */
 export function enlazar(lineas: LineaConcar[], comprobantes: ComprobanteParaCruce[]): void {
     const por = new Map(comprobantes.map((c) => [llaveComprobante(c), c]));
     for (const l of lineas) {
         const c = por.get(l.llave);
         l.comprobanteId = c?.id ?? null;
-        // Credit notes go negative in CONCAR and positive in the XML: amounts are compared without sign.
-        l.diferencia = c && c.total != null && c.moneda === l.moneda ? Math.round((Math.abs(l.total) - Math.abs(Number(c.total))) * 100) / 100 : null;
+        const comparable = !!c && c.moneda === l.moneda;
+        l.diferencia = comparable && c.total != null ? dif(l.totalAsiento ?? l.total, Number(c.total)) : null;
+        l.diferenciaIgv = comparable && c.igv != null && l.igvAsiento != null ? dif(l.igvAsiento, Number(c.igv)) : null;
     }
 }
 
-export const COLUMNAS_CONCAR = 'id, periodo, asiento, llave, moneda, total, comprobante_id, diferencia';
+export const COLUMNAS_CONCAR = 'id, periodo, asiento, llave, moneda, total, total_asiento, igv_asiento, comprobante_id, diferencia, diferencia_igv';
+
+const numero = (v: unknown) => (v == null ? null : Number(v));
 
 /** A line read back from concar_registro (snake_case) in the shape of lineaDeFila. */
 export function lineaDeRegistro(r: Record<string, unknown>): LineaConcar {
@@ -168,8 +249,11 @@ export function lineaDeRegistro(r: Record<string, unknown>): LineaConcar {
         llave: String(r.llave ?? ''),
         moneda: String(r.moneda ?? ''),
         total: Number(r.total),
+        totalAsiento: numero(r.total_asiento),
+        igvAsiento: numero(r.igv_asiento),
         comprobanteId: (r.comprobante_id as string | null) ?? null,
-        diferencia: r.diferencia == null ? null : Number(r.diferencia),
+        diferencia: numero(r.diferencia),
+        diferenciaIgv: numero(r.diferencia_igv),
     };
 }
 
@@ -210,8 +294,11 @@ export function diferenciasConcar(antes: Map<string, LineaConcar>, hoy: LineaCon
             continue;
         }
         const enConcar = CAMPOS_CONCAR.filter((k) => texto(b[k]) !== texto(l[k]));
-        if (enConcar.length || b.comprobanteId !== l.comprobanteId || texto(b.diferencia) !== texto(l.diferencia)) guardar.push(l);
-        for (const k of enConcar) cambios.push({ clave: l.id, tipo: 'CAMBIO', campo: k, antes: texto(b[k]), despues: texto(l[k]), detalle: detalle(l) });
+        const nuestro = b.comprobanteId !== l.comprobanteId || texto(b.diferencia) !== texto(l.diferencia) || texto(b.diferenciaIgv) !== texto(l.diferenciaIgv);
+        if (enConcar.length || nuestro) guardar.push(l);
+        // A field read for the first time (the entry, since migration 018) is not a change in CONCAR.
+        for (const k of enConcar.filter((k) => b[k] != null))
+            cambios.push({ clave: l.id, tipo: 'CAMBIO', campo: k, antes: texto(b[k]), despues: texto(l[k]), detalle: detalle(l) });
     }
     const borrar: string[] = [];
     for (const [id, b] of antes)

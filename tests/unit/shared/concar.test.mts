@@ -5,6 +5,7 @@ import {
     enlazar,
     heredarEnlace,
     lineaDeFila,
+    type SumasAsiento,
     periodoDeTabla,
     tiposSunat,
     type FilaConcar,
@@ -26,6 +27,7 @@ const fila = (o: Partial<FilaConcar> = {}): FilaConcar => ({
     VT_TIPDOC: 'FT',
     VT_SERDOC: 'f015                ',
     VT_NUMDOC: '000475',
+    VT_NRODOC: 'F015-000475         ',
     VT_CODANE: '20304293111       ',
     VT_RUC: '20304293111',
     VT_CODMON: 'MN',
@@ -50,7 +52,7 @@ const fila = (o: Partial<FilaConcar> = {}): FilaConcar => ({
     ...o,
 });
 
-const COMP = { id: 'c1', emisor_ruc: '20304293111', tipo: '01', serie: 'F015', numero: '475', moneda: 'PEN', total: 1480 };
+const COMP = { id: 'c1', emisor_ruc: '20304293111', tipo: '01', serie: 'F015', numero: '475', moneda: 'PEN', total: 1480, igv: 225.76 };
 
 describe('CONCAR purchase register', () => {
     it('reads the SUNAT code from TAGP and skips the documents without one', () => {
@@ -121,6 +123,45 @@ describe('CONCAR purchase register', () => {
 
     it('does not fill the change log on the first load', () => {
         const d = diferenciasConcar(new Map(), [lineaDeFila(fila(), 202608, TIPOS)], new Set([202608]));
+        expect([d.guardar.length, d.cambios.length]).toEqual([1, 0]);
+    });
+});
+
+// The document's sums in its entry, as the query returns them (only what each case uses).
+const sumas = (o: Partial<SumasAsiento>): Map<string, SumasAsiento> =>
+    new Map([['11|080001|FT|F015-000475', { hMn: 0, dMn: 0, hUs: 0, dUs: 0, igvDMn: 0, igvHMn: 0, igvDUs: 0, igvHUs: 0, ...o }]]);
+
+describe('CONCAR entry', () => {
+    it('compares the entry, not the register: an exonerated invoice the register shows in 0 is right', () => {
+        // BBVA FB29-29229377 (04/11/2026): register 0, account 421201 credits 422, SUNAT 422.
+        const sinParte = { VT_MNTOTAL: 0, VT_MNAFEC: 0, VT_MNIGV: 0, VT_USIMPOR: 0, VT_USAFEC: 0, VT_USIGV: 0 };
+        const l = lineaDeFila(fila(sinParte), 202609, TIPOS, sumas({ hMn: 422, dMn: 422 }));
+        enlazar([l], [{ ...COMP, total: 422, igv: 0 }]);
+        expect([l.total, l.totalAsiento, l.igvAsiento, l.diferencia, l.diferenciaIgv]).toEqual([0, 422, 0, 0, 0]);
+    });
+
+    it('says how much the entry and its IGV differ from SUNAT', () => {
+        // F001-4079 (Volvito): entry 10.59 with IGV 1.62, SUNAT 17.00 with IGV 1.62.
+        const l = lineaDeFila(fila(), 202606, TIPOS, sumas({ hMn: 10.59, dMn: 8.97, igvDMn: 1.62 }));
+        enlazar([l], [{ ...COMP, total: 17, igv: 1.62 }]);
+        expect([l.diferencia, l.diferenciaIgv]).toEqual([-6.41, 0]);
+    });
+
+    it('reads a credit note on the other side, and falls back to the register without an entry', () => {
+        const nota = lineaDeFila(fila({ VT_TIPDOC: 'NA' }), 202609, tiposSunat([{ TCLAVE: 'NA', TDESCRI: 'NOTA DE CREDITO 07' }]), sumas({}));
+        expect(nota.totalAsiento).toBeNull();
+        const conAsiento = new Map([['11|080001|NA|F015-000475', { ...sumas({}).get('11|080001|FT|F015-000475')!, dMn: 5799.66, igvHMn: 884.69 }]]);
+        const n2 = lineaDeFila(fila({ VT_TIPDOC: 'NA' }), 202609, tiposSunat([{ TCLAVE: 'NA', TDESCRI: 'NOTA DE CREDITO 07' }]), conAsiento);
+        expect([n2.totalAsiento, n2.igvAsiento]).toEqual([5799.66, 884.69]);
+        const sin = lineaDeFila(fila(), 202608, TIPOS);
+        enlazar([sin], [COMP]);
+        expect([sin.totalAsiento, sin.diferencia, sin.diferenciaIgv]).toEqual([null, 0.01, null]);
+    });
+
+    it('does not log the entry read for the first time as a change in CONCAR', () => {
+        const antes = lineaDeFila(fila(), 202608, TIPOS);
+        const hoy = lineaDeFila(fila(), 202608, TIPOS, sumas({ hMn: 1480.01, igvDMn: 225.76 }));
+        const d = diferenciasConcar(new Map([[antes.id, antes]]), [hoy], new Set([202608]));
         expect([d.guardar.length, d.cambios.length]).toEqual([1, 0]);
     });
 });

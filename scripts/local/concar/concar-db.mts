@@ -4,7 +4,17 @@
 
 import sql from 'mssql';
 
-import { COLUMNAS_COMP, lineaDeFila, periodoDeTabla, tiposSunat, type FilaConcar, type LineaConcar } from '../../../src/shared/lib/concar/registro.ts';
+import {
+    claveAsiento,
+    COLUMNAS_COMP,
+    consultaAsientos,
+    lineaDeFila,
+    periodoDeTabla,
+    tiposSunat,
+    type FilaConcar,
+    type LineaConcar,
+    type SumasAsiento,
+} from '../../../src/shared/lib/concar/registro.ts';
 
 function env(...names: string[]): string {
     for (const n of names) {
@@ -20,6 +30,7 @@ export interface Concar {
     periodos(): Promise<number[]>;
     /** CONCAR document code → SUNAT code (TAGP, table 06). */
     tipos(): Promise<Map<string, string>>;
+    /** The register lines of a month, each with its document's total and IGV in the entry. */
     lineas(periodo: number, tipos: Map<string, string>): Promise<LineaConcar[]>;
     cerrar(): Promise<void>;
 }
@@ -40,6 +51,15 @@ export async function abrirConcar(empresa: string): Promise<Concar> {
     }).connect();
     const consulta = async <T,>(texto: string) => (await pool.request().query<T>(`SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED; ${texto}`)).recordset;
     const tabla = (periodo: number) => `CT${empresa}COMP${String(periodo).slice(2)}`;
+    // The entries are one table per YEAR (COMDaa); a month's register points to its own year's.
+    const diarios = new Set((await consulta<{ name: string }>(`SELECT name FROM sys.tables WHERE name LIKE 'CT${empresa}COMD[0-9][0-9]'`)).map((f) => f.name));
+    async function asientos(periodo: number): Promise<Map<string, SumasAsiento>> {
+        const comd = `CT${empresa}COMD${String(periodo).slice(2, 4)}`;
+        if (!diarios.has(comd)) return new Map();
+        type Fila = SumasAsiento & { DSUBDIA: string; DCOMPRO: string; DTIPDOC: string; DNUMDOC: string };
+        const filas = await consulta<Fila>(consultaAsientos(comd, tabla(periodo)));
+        return new Map(filas.map((f) => [claveAsiento(f.DSUBDIA, f.DCOMPRO, f.DTIPDOC, f.DNUMDOC), f]));
+    }
 
     return {
         servidor,
@@ -51,8 +71,8 @@ export async function abrirConcar(empresa: string): Promise<Concar> {
             return tiposSunat(await consulta<{ TCLAVE: string; TDESCRI: string }>(`SELECT TCLAVE, TDESCRI FROM CT${empresa}TAGP WHERE TCOD = '06'`));
         },
         async lineas(periodo, tipos) {
-            const filas = await consulta<FilaConcar>(`SELECT ${COLUMNAS_COMP} FROM ${tabla(periodo)}`);
-            return filas.map((f) => lineaDeFila(f, periodo, tipos));
+            const [filas, suyos] = await Promise.all([consulta<FilaConcar>(`SELECT ${COLUMNAS_COMP} FROM ${tabla(periodo)}`), asientos(periodo)]);
+            return filas.map((f) => lineaDeFila(f, periodo, tipos, suyos));
         },
         cerrar: () => pool.close(),
     };

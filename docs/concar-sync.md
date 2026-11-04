@@ -41,6 +41,13 @@ Carga CONCAR no vuelva a subir lo que ya está. Hoy eso depende de exportar el R
 - **`VT_MNTOTAL` no siempre es el total:** con `VT_CAL = '1'` (~10 % en 2026) guarda solo el IGV. El total es la suma
   de base gravada + no gravada + IGV + ISC + otros + ICBPER (en soles `VT_MN*`, en dólares `VT_US*`). Las notas de
   crédito van en negativo: se comparan sin signo.
+- **El total real está en el asiento, no en el Registro de Compras** (visto el 04/11 con Rosa): el registro deja en 0
+  lo exonerado o inafecto, muestra solo una parte si el gasto se repartió y pierde céntimos al recalcular la base desde
+  el IGV (hoteles al 10.5 %). El robot lee también `CT0006COMDaa` (el detalle de los asientos, una tabla por año): las
+  líneas del mismo documento (`DSUBDIA`, `DCOMPRO`, `DTIPDOC`, `DNUMDOC` = `VT_NRODOC`); el total es lo que se le debe
+  al proveedor (cuentas 421…, 424…, 431… y la retención 4017…, al haber o al debe en una nota de crédito; no un anticipo
+  aplicado 422…, la variación de existencias 611… ni un redondeo 639…) y el IGV es la
+  `40111…`. Se compara con SUNAT **sin tolerancia** (Gabo): total e IGV por separado (migración v2 018).
 - Las tablas de mes nuevas se **descubren solas** (`sys.tables`).
 - Estructura completa: `D:\Inroprin-Apps\inroberto\docs\database\rsconcar.full.sql`.
 
@@ -56,7 +63,7 @@ Hacia Supabase el bot **no usa la llave maestra**: un permiso que solo puede esc
 
 | Pasada                               | Cuándo                                                       | Qué hace                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Rápida                               | cada 2 min, lun-sáb 7:00-20:00; cada 30 min fuera de horario | Lee enteras las 3 últimas tablas de mes (sin `VT_DATE` no hay incremental; son ~3 000 filas)       |
+| Rápida                               | cada 5 min, lun-sáb 7:00-20:00; cada 30 min fuera de horario | Lee enteras las 3 últimas tablas de mes (sin `VT_DATE` no hay incremental; son ~3 000 filas)       |
 | Conciliación completa (`--completa`) | cada noche (~2:00)                                           | Relee todo desde `CONCAR_DESDE` (2025-01, ~17 000 filas en 11 s) y lista lo de SUNAT por registrar |
 
 ## Cruce con InroConta

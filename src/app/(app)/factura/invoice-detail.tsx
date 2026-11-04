@@ -1,7 +1,7 @@
 'use client';
 
 // What opens under an invoice in Buscar factura: payment, guide, OC, detraction proof, the
-// supplier's card and its lines (asked the first time it opens). The port of abrirFactura and
+// supplier's card, what CONCAR says of it and its lines (asked the first time it opens). The port of abrirFactura and
 // constanciaDe (VistaEjecutivaPagina.html).
 import type { ReactNode } from 'react';
 import { splitNumber, type DetractionProof, type Doc } from '../../../modules/comprobantes/application/views.ts';
@@ -10,6 +10,7 @@ import { Chip } from '../../../shared/ui/card.tsx';
 import { T } from '../../../shared/ui/bits.tsx';
 import { driveFile, driveFolder, money } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
+import { ConcarDetail } from '../_comprobantes/concar-mark.tsx';
 import { linesStore, type RucIndex } from '../_lib/stores.ts';
 
 const Meta = ({ label, children, title }: { label: string; children: ReactNode; title?: string }) => (
@@ -107,6 +108,7 @@ export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
                 {d.oc && d.ocLegajo && <Chip tone={/^Completo/.test(d.ocLegajo) ? 'ok' : 'warn'}>{d.ocLegajo}</Chip>}
                 {d.oc && d.ocFolder && <DriveLink href={driveFolder(d.ocFolder)}>Carpeta de la OC ↗</DriveLink>}
             </div>
+            <ConcarDetail d={d} />
             {lines.length ? (
                 <div className="overflow-x-auto">
                     <table className={T.table}>

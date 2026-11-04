@@ -116,7 +116,7 @@ export function ConcarKpi({ k, cur }: K) {
                     </KpiNote>
                     {c.differ > 0 && (
                         <KpiNote>
-                            <b className="text-warning-strong">{thousands(c.differ)} con otro monto</b> · desde{' '}
+                            <b className="text-warning-strong">{thousands(c.differ)} por revisar en CONCAR</b> · desde{' '}
                             <b className={lateDiffer ? 'text-danger' : ''}>{monthLabel(c.oldestDiffer)}</b> ·{' '}
                             <Link href="/factura?cv=compra&concar=diff" className="font-semibold text-primary">
                                 Ver

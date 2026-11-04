@@ -1,18 +1,15 @@
-// Whether a purchase is already in CONCAR (migrations v2 017-018, copied by pnpm concar:sync): a dot
-// and a word in every list of documents. Not an alert: a recent invoice is normally still to register,
-// so «Falta» is a hollow dot, not a red one; the red dot stays for the Resumen card when it is old.
+// Whether a purchase is already in CONCAR (migrations v2 017-018, copied by pnpm concar:sync). In
+// every list, one short mark: «En CONCAR · oct 2026», «Falta en CONCAR» (hollow: a recent invoice
+// is normally still to register) or «Revisar en CONCAR» when its entry does not match SUNAT. The
+// amounts are in the invoice's detail (ConcarDetail): the row only says that something is wrong,
+// the click says what and by how much (Gabo, 04/11/2026: the amounts in the row were too much).
 // It is compared with the ENTRY, not with CONCAR's purchase register: the register leaves the
-// exonerated in 0 and loses cents when it rebuilds the base from the IGV. When they differ, both
-// amounts and the difference are on sight: Contabilidad has to see at once what is wrong and by
-// how much, not hover to find out.
+// exonerated in 0 and loses cents when it rebuilds the base from the IGV.
 import { concarDiffers, concarRounding, type Doc } from '../../../modules/comprobantes/application/views.ts';
 import { money } from '../../../shared/ui/format.ts';
 
 const DOT = 'size-2 flex-none rounded-full';
-const MARK = 'inline-flex items-center gap-1.5 text-[11.5px] text-ink-2';
-
-/** The mark needs a line of its own: it carries amounts. */
-export const concarWide = (d: Doc) => d.origin === 'compra' && (concarDiffers(d) || concarRounding(d) || d.concarRegister !== null);
+const MARK = 'inline-flex items-center gap-1.5 text-[11.5px] whitespace-nowrap text-ink-2';
 
 /** «ago 2026» out of «11-080001 (ago 2026)»: the month it was registered in CONCAR. */
 const month = (concar: string) => [...concar.matchAll(/\(([^)]+)\)/g)].map((m) => m[1]).join(' / ');
@@ -21,58 +18,49 @@ const signed = (v: number, currency: string) => `${v > 0 ? '+' : ''}${money(v, c
 
 export function ConcarMark({ d }: { d: Doc }) {
     if (d.origin !== 'compra') return null;
-    if (!d.concar)
-        return (
-            <span title="Aún no está en CONCAR" className={`${MARK} whitespace-nowrap`}>
-                <span aria-hidden className={`${DOT} border border-ink-3`} />
-                Falta en CONCAR
-            </span>
-        );
-    const differs = concarDiffers(d);
+    const [dot, label, title] = !d.concar
+        ? ['border border-ink-3', 'Falta en CONCAR', 'Aún no está en CONCAR']
+        : concarDiffers(d)
+          ? ['bg-warning-strong', 'Revisar en CONCAR', 'El asiento no cuadra con SUNAT: ábrela para ver cuánto']
+          : ['bg-success', `En CONCAR · ${month(d.concar)}`, `Asiento ${d.concar}`];
+    return (
+        <span title={title} className={`${MARK} ${concarDiffers(d) ? 'font-semibold text-warning-strong' : ''}`}>
+            <span aria-hidden className={`${DOT} ${dot}`} />
+            {label}
+        </span>
+    );
+}
+
+/** What CONCAR says of the invoice, in its detail: where, and what does not match. */
+export function ConcarDetail({ d }: { d: Doc }) {
+    if (d.origin !== 'compra' || !d.concar) return null;
     const voucher = Math.abs(d.total);
     const diff = d.concarDiff ?? 0;
     const igv = d.concarIgvDiff ?? 0;
+    const rounding = concarRounding(d);
+    const b = (v: string, warn = false) => <b className={warn ? 'text-warning-strong' : 'text-ink'}>{v}</b>;
     return (
-        <span title={`Asiento ${d.concar}`} className={`${MARK} flex-wrap`}>
-            <span aria-hidden className={`${DOT} ${differs ? 'bg-warning-strong' : 'bg-success'}`} />
-            {differs ? (
+        <div className="mb-3 flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-[12.5px] text-ink-2">
+            <span>CONCAR: asiento {b(d.concar)}</span>
+            {!!diff && (
                 <span>
-                    {diff ? (
-                        <>
-                            CONCAR <b className="text-ink">{money(voucher + diff, d.currency)}</b> · comprobante{' '}
-                            <b className="text-ink">{money(voucher, d.currency)}</b> · dif. <b className="text-warning-strong">{signed(diff, d.currency)}</b>
-                        </>
-                    ) : (
-                        'CONCAR = comprobante'
-                    )}
-                    {!!igv && (
-                        <>
-                            {' '}
-                            · IGV dif. <b className="text-warning-strong">{signed(igv, d.currency)}</b>
-                        </>
-                    )}{' '}
-                    · {month(d.concar)}
+                    Total del asiento {b(money(voucher + diff, d.currency))} · comprobante {b(money(voucher, d.currency))} · diferencia{' '}
+                    {b(signed(diff, d.currency), true)}
                 </span>
-            ) : (
-                <span className="whitespace-nowrap">En CONCAR · {month(d.concar)}</span>
             )}
-            {/* Not an error: CONCAR's own rounding. Shown with its sign: a cent more is IGV the supplier did not charge. */}
-            {concarRounding(d) && (
-                <span
-                    className="text-ink-3"
-                    title="CONCAR no copia el IGV del proveedor: divide el total entre 1 + la tasa, redondea la base y deja el resto como IGV"
-                >
-                    · IGV redondeado por CONCAR: {signed(igv, d.currency)}
+            {!!igv && !rounding && <span>IGV del asiento distinto al del comprobante: {b(signed(igv, d.currency), true)}</span>}
+            {rounding && (
+                <span>
+                    IGV redondeado por CONCAR: {b(signed(igv, d.currency))}. CONCAR no copia el IGV del proveedor: divide el total entre 1 + la tasa, redondea
+                    la base y deja el resto como IGV.
                 </span>
             )}
             {d.concarRegister !== null && (
-                <span
-                    className="text-ink-3"
-                    title="El Registro de Compras de CONCAR deja en 0 lo exonerado o inafecto y recalcula la base desde el IGV; el asiento tiene el total real"
-                >
-                    · Registro de Compras de CONCAR: {money(d.concarRegister, d.currency)}
+                <span>
+                    El Registro de Compras de CONCAR muestra {b(money(d.concarRegister, d.currency))}: deja en 0 lo exonerado o inafecto y recalcula la base
+                    desde el IGV; el asiento tiene el total real.
                 </span>
             )}
-        </span>
+        </div>
     );
 }

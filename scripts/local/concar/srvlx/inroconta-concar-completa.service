@@ -1,0 +1,18 @@
+# Full pass of the CONCAR robot: every month, finds deletions and links everything again.
+[Unit]
+Description=InroConta: pasada completa de CONCAR
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=inroconta
+WorkingDirectory=/opt/inroconta/app
+EnvironmentFile=/etc/inroconta/concar.env
+ExecStart=/usr/bin/flock -w 300 /opt/inroconta/concar.lock /usr/bin/node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/local/concar/sync.mts --completa
+TimeoutStartSec=30min
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/inroconta

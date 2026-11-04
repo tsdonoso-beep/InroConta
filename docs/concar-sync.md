@@ -57,14 +57,32 @@ Carga CONCAR no vuelva a subir lo que ya está. Hoy eso depende de exportar el R
 **Solo consultas `SELECT`.** No se crea cuenta nueva ni se molesta a Roberto. Un login de solo lectura en `.223`
 (`lectura_angel`) queda como mejora futura / última opción: `userweb` no puede crearlo (no es administrador).
 
-Hacia Supabase el bot **no usa la llave maestra**: un permiso que solo puede escribir en las tablas de CONCAR.
+Hacia Supabase el bot **hoy usa la llave maestra** (`guardar_concar` solo se concede a `service_role`): en srvlx vive en
+`/etc/inroconta/concar.env`, solo legible por root. Falta un permiso que solo pueda escribir en las tablas de CONCAR.
 
 ## Frecuencia
 
 | Pasada                               | Cuándo                                                       | Qué hace                                                                                           |
 | ------------------------------------ | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
-| Rápida                               | cada 5 min, lun-sáb 7:00-20:00; cada 30 min fuera de horario | Lee enteras las 3 últimas tablas de mes (sin `VT_DATE` no hay incremental; son ~3 000 filas)       |
-| Conciliación completa (`--completa`) | cada noche (~2:00)                                           | Relee todo desde `CONCAR_DESDE` (2025-01, ~17 000 filas en 11 s) y lista lo de SUNAT por registrar |
+| Rápida                               | cada 5 min, lun-sáb 7:00-20:00; cada 30 min fuera de horario | Pide una huella de las 3 últimas tablas de mes; si cambió, o pasó 1 hora, las lee enteras y guarda |
+| Conciliación completa (`--completa`) | cada noche (2:00)                                            | Relee todo desde `CONCAR_DESDE` (2025-01, ~17 000 filas en 11 s), encuentra borrados y reenlaza    |
+
+La huella (`COUNT` + `CHECKSUM_AGG` del registro y del asiento) tarda ~0.35 s en `.223`; la lectura de 3 meses, ~0.8 s.
+Si no cambió, tampoco se consulta Supabase ni se abre una `corrida`: una corrida `concar` por hora es el latido. La lectura
+horaria existe porque un checksum no lo ve todo y porque los comprobantes de SUNAT llegan por su cuenta. `scripts/out/concar/`
+guarda `estado.json` y los reportes de las corridas con cambios, 30 días.
+
+## Instalación en srvlx (usuario `inroconta`, sin sudo)
+
+Con systemd (`scripts/local/concar/srvlx/`), porque srvlx no tiene cron y su reloj está en UTC: los timers llevan
+`America/Lima`. El `git clone` usa una llave de despliegue de solo lectura de `Inroprin-Apps/Inroconta`.
+
+| Qué             | Dónde                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Código          | `/opt/inroconta/app`                                                                                                     |
+| Claves          | `/etc/inroconta/concar.env` (root, 600): `CONCAR_SQL_*`, `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`, `CONCAR_ORIGEN=srvlx` |
+| Ver lo que pasó | `journalctl -u inroconta-concar -n 50` y `systemctl list-timers 'inroconta*'`                                            |
+| Actualizar      | `cd /opt/inroconta/app && sudo -u inroconta git pull && sudo -u inroconta pnpm install --frozen-lockfile --prod`         |
 
 ## Cruce con InroConta
 

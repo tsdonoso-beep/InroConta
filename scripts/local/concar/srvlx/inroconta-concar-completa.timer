@@ -1,0 +1,10 @@
+# Every night at 2:00 (Lima).
+[Unit]
+Description=InroConta: revisar todo CONCAR cada noche
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 America/Lima
+Unit=inroconta-concar-completa.service
+
+[Install]
+WantedBy=timers.target

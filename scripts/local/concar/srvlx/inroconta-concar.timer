@@ -1,0 +1,12 @@
+# Every 5 minutes in office hours (Lima), every 30 otherwise.
+[Unit]
+Description=InroConta: revisar CONCAR cada 5 min en horario de oficina
+
+[Timer]
+OnCalendar=Mon..Sat 07..19:00/5:00 America/Lima
+OnCalendar=Mon..Sat 00..06,20..23:00/30:00 America/Lima
+OnCalendar=Sun *:00/30:00 America/Lima
+Unit=inroconta-concar.service
+
+[Install]
+WantedBy=timers.target

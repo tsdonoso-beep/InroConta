@@ -4,15 +4,19 @@
 // server, and uses application/views.ts for everything that also runs in the browser.
 import 'server-only';
 import { COMPANY_RUC } from '../../shared/config/company.ts';
+import { VERSION_CAP_MS } from '../../shared/supabase/table-versions.ts';
 import { GetDocuments } from './application/use-cases/GetDocuments.ts';
 import { GetSalesTax } from './application/use-cases/GetSalesTax.ts';
 import { SupabaseDetailLinesAdapter } from './infrastructure/SupabaseDetailLinesAdapter.ts';
 import { SupabaseSalesTaxAdapter } from './infrastructure/SupabaseSalesTaxAdapter.ts';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
+const TWO_MINUTES = 2 * 60 * 1000;
 
 // From the base, not from the tab: the tab is a copy for Contabilidad and lacks the documents without XML.
-const documents = new GetDocuments(new SupabaseDetailLinesAdapter(COMPANY_RUC), FIFTEEN_MINUTES);
+// Whether the book changed is asked every 2 min (~1.5 KB); a part is read only when it did, and all
+// of it every 2 h (VERSION_CAP_MS).
+const documents = new GetDocuments(new SupabaseDetailLinesAdapter(COMPANY_RUC), FIFTEEN_MINUTES, TWO_MINUTES, VERSION_CAP_MS);
 const salesTax = new GetSalesTax(new SupabaseSalesTaxAdapter(), COMPANY_RUC, FIFTEEN_MINUTES);
 
 export const getDocuments = (fresh = false) => documents.execute(fresh);

@@ -1,4 +1,4 @@
-// The rows the DETALLE lines are built from, read from the v2 tables: nine reads at once, each
+// The rows the DETALLE lines are built from, read from the v2 tables: ten reads at once, each
 // paged (allPages). Any client with the secret key will do: the web app's server
 // (serviceClient) and, later, the robot that publishes the tab. detail-v2.ts builds the lines.
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -38,40 +38,84 @@ function reader(sb: SupabaseClient) {
         });
 }
 
-export async function readDetailSource(sb: SupabaseClient, companyRuc: string): Promise<DetailSource> {
-    const read = reader(sb);
-    const [docs, items, sire, links, orders, folders, proofs, withholdings, concar, duas] = await Promise.all([
-        read('comprobante', DOC, (q) => q.eq('empresa_ruc', companyRuc).order('id')),
+/** The part of the book each read fills. */
+export type DetailPart = keyof DetailSource;
+type Read = ReturnType<typeof reader>;
+
+// Each read, by the part it fills. A table added to a read is added to PART_TABLES too: if not, the
+// app server does not see that part change until another of its tables does (or 2 h go by).
+const READS: Record<DetailPart, (read: Read, companyRuc: string) => Promise<Row[]>> = {
+    docs: (read, companyRuc) => read('comprobante', DOC, (q) => q.eq('empresa_ruc', companyRuc).order('id')),
+    items: (read) =>
         read('comprobante_item', 'comprobante_id,linea,descripcion,cantidad,unidad,precio_unitario,importe', (q) => q.order('comprobante_id').order('linea')),
+    sire: (read, companyRuc) =>
         read('registro_compras', 'id,comprobante_id,total,tipo_cambio,base_dg,igv_dg,base_dgng,igv_dgng,base_dng,igv_dng,ultima_vez', (q) =>
             q.eq('empresa_ruc', companyRuc).order('id'),
         ),
+    links: (read) =>
         read('comprobante_oc', 'comprobante_id,orden_compra_id,archivo:archivo_id(drive_id,nombre,carpeta_id)', (q) =>
             q.order('comprobante_id').order('orden_compra_id'),
         ),
+    orders: (read, companyRuc) =>
         read(
             'orden_compra',
             'id,codigo,procedencia,situacion_pago,comprador,comprador_segun,area,legajo_en,legajo_revision,legajo_le_falta,centro_costo_segun,dam,' +
                 'centro_costo:centro_costo_id(codigo,nombre,es_area,concar_codigo)',
             (q) => q.eq('empresa_ruc', companyRuc).order('id'),
         ),
+    folders: (read, companyRuc) =>
         read('carpeta_oc', 'drive_id,orden_compra_id,proyecto_carpeta,documentos,le_falta,estado,visto_carpeta_en', (q) =>
             q.eq('empresa_ruc', companyRuc).not('visto_carpeta_en', 'is', null).order('drive_id'),
         ),
+    proofs: (read, companyRuc) =>
         read('detraccion_constancia', 'numero_constancia,comprobante_id,fecha_pago,monto,pdf_drive_id,html_drive_id', (q) =>
             q.eq('empresa_ruc', companyRuc).not('comprobante_id', 'is', null).order('numero_constancia'),
         ),
+    withholdings: (read) =>
         read(
             'retencion_documento',
             'retencion_id,tipo,serie,numero,numero_pago,comprobante_id,fecha_pago,monto_retenido,retencion:retencion_id(serie,numero,estado,sentido,pdf_drive_id,xml_drive_id)',
             (q) => q.not('comprobante_id', 'is', null).order('retencion_id').order('tipo').order('serie').order('numero').order('numero_pago'),
         ),
+    concar: (read, companyRuc) =>
         read('concar_registro', 'id,comprobante_id,periodo,asiento,total,total_asiento,diferencia,diferencia_igv', (q) =>
             q.eq('empresa_ruc', companyRuc).not('comprobante_id', 'is', null).order('id'),
         ),
+    duas: (read, companyRuc) =>
         read('orden_compra_dua', 'orden_compra_id,dua,orden:orden_compra_id!inner(empresa_ruc)', (q) =>
             q.eq('orden.empresa_ruc', companyRuc).order('orden_compra_id').order('dua'),
         ),
-    ]);
-    return { docs, items, sire, links, orders, folders, proofs, withholdings, concar, duas };
+};
+
+export const DETAIL_PARTS = Object.keys(READS) as DetailPart[];
+
+/** The tables each read comes from (joins included): the app server rereads a part only when one of them was written. */
+export const PART_TABLES: Record<DetailPart, readonly string[]> = {
+    docs: ['comprobante', 'contribuyente'],
+    items: ['comprobante_item'],
+    sire: ['registro_compras'],
+    links: ['comprobante_oc', 'archivo'],
+    orders: ['orden_compra', 'centro_costo'],
+    folders: ['carpeta_oc'],
+    proofs: ['detraccion_constancia'],
+    withholdings: ['retencion_documento', 'retencion_comprobante'],
+    concar: ['concar_registro'],
+    duas: ['orden_compra_dua', 'orden_compra'],
+};
+
+/**
+ * The rows of the book. With `only`, just those parts are read and the rest come from `previous`
+ * (the app server rereads only the parts whose tables were written); without it, all ten at once.
+ */
+export async function readDetailSource(
+    sb: SupabaseClient,
+    companyRuc: string,
+    only: readonly DetailPart[] = DETAIL_PARTS,
+    previous?: DetailSource,
+): Promise<DetailSource> {
+    const read = reader(sb);
+    const fresh = await Promise.all(only.map(async (part) => [part, await READS[part](read, companyRuc)] as const));
+    const source = { ...previous } as DetailSource;
+    for (const [part, rows] of fresh) source[part] = rows;
+    return source;
 }

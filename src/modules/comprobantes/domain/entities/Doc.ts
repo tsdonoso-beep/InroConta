@@ -74,6 +74,8 @@ export interface DocsSnapshot {
     lines: number;
     /** ISO instant they were read. */
     readAt: string;
+    /** What the book was when read (libro_huella): equal on every server instance; undefined if the base cannot tell. */
+    version?: string;
 }
 
 export function kindOf(typeName: string): DocKind {

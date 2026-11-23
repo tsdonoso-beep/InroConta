@@ -82,7 +82,7 @@ Con systemd (`scripts/local/concar/srvlx/`), porque srvlx no tiene cron y su rel
 | Código          | `/opt/inroconta/app`                                                                                                     |
 | Claves          | `/etc/inroconta/concar.env` (root, 600): `CONCAR_SQL_*`, `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`, `CONCAR_ORIGEN=srvlx` |
 | Ver lo que pasó | `journalctl -u inroconta-concar -n 50` y `systemctl list-timers 'inroconta*'`                                            |
-| Actualizar      | `cd /opt/inroconta/app && sudo -u inroconta git pull && sudo -u inroconta pnpm install --frozen-lockfile --prod`         |
+| Actualizar      | `sudo -u inroconta -H sh -c 'cd /opt/inroconta/app && git pull && pnpm install --frozen-lockfile --prod --ignore-scripts'` |
 
 ## Cruce con InroConta
 

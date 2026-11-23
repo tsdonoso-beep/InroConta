@@ -3,13 +3,14 @@
 import 'server-only';
 import { err, ok } from 'neverthrow';
 import { memoByKey, memoResult } from '../../shared/cache/memo.ts';
+import { watching } from '../../shared/supabase/table-versions.ts';
 import { isRuc } from './domain/entities/Taxpayer.ts';
 import { SupabaseRucAdapter } from './infrastructure/SupabaseRucAdapter.ts';
 
 const THIRTY_MINUTES = 30 * 60 * 1000;
 const port = new SupabaseRucAdapter();
 
-export const getRucLists = memoResult(() => port.readLists(), THIRTY_MINUTES);
+export const getRucLists = memoResult(() => port.readLists(), THIRTY_MINUTES, watching('contribuyente', 'lista_ssco'));
 
 /** { ficha: null } when the padrón robot never read that RUC (not an error: the screen says so). */
 export const getFicha = memoByKey(async (ruc: string) => {

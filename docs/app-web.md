@@ -132,6 +132,40 @@ ya armado en una tabla al terminar (dos veces al día) y la lectura baje a ~0,3 
 (`next/dist/compiled/edge-runtime`), no de nuestro código ni de nuestras dependencias, y en
 producción no aparece.
 
+### El egress de Supabase (10/11/2026)
+
+El plan gratis trae 5 GB de egress al mes y se pasó (5,5 GB; lunes a viernes 250–480 MB al día,
+fines de semana 60–90 MB). No lo gastaba el navegador: lo gastaba **el servidor releyendo de
+Supabase lo que ya tenía en memoria**, cada 10 o 15 minutos y en cada instancia, aunque nada hubiera
+cambiado. Medido por lectura (`scripts/out/medir-lecturas.mts`):
+
+| Lectura                                             | Sin comprimir | gzip    | Antes se repetía |
+| --------------------------------------------------- | ------------- | ------- | ---------------- |
+| El libro (pantallas SUNAT, Precios, Buscar factura) | 33,6 MB       | ~6 MB   | cada 15 min      |
+| Kardex (resumen + filas)                            | 16,3 MB       | ~1,3 MB | cada 10 min      |
+| Carpetas, sin OC, detracciones, retenciones, RUC…   | 8,6 MB        | ~1,2 MB | cada 10 min      |
+
+Ahora cada lectura sabe **de qué tablas sale** y se rehace solo cuando alguna se escribió:
+`version_de_tablas` (migración v2 019) devuelve el contador de filas escritas de cada tabla
+(`pg_stat_user_tables`, ~1,5 KB, sin recorrer filas) y `shared/supabase/table-versions.ts` lo pide
+como mucho cada 2 min por instancia. El libro va más fino: de sus diez partes
+(`PART_TABLES` en `detail-v2-read.ts`) relee solo las que cambiaron, así que una pasada del robot de
+CONCAR relee 2,8 MB y no 34. El ETag de `/api/comprobantes` es esa versión, igual en todas las
+instancias, así que el 304 por fin funciona. La pantalla no cambia nada: el navegador sigue teniendo
+todo y filtra sin preguntar.
+
+Las reglas, por si se toca una lectura:
+
+- **Una tabla nueva en una lectura va también a su lista** (`watching(...)` en el `composition.ts`
+  del contexto, o `PART_TABLES`). `tests/unit/shared/watched-tables.test.mts` comprueba que cada
+  nombre exista; uno olvidado se ve, como mucho, con 2 h de retraso (`VERSION_CAP_MS`, la relectura
+  completa de seguridad).
+- **`cambio` y `corrida` no se vigilan en carpetas ni kardex**: el robot de CONCAR las escribe cada
+  5 min mientras Contabilidad registra. Lo que muestran de ellas («última copia de fuentes») puede ir
+  hasta 2 h atrasado.
+- **Sin la migración, todo vuelve al tiempo de antes** (10/15 min) y se avisa una vez en el
+  registro: `version_de_tablas failed`.
+
 ## De dónde salen los datos
 
 - **Los comprobantes** se leen de la pestaña **COMPROBANTES SUNAT - DETALLE** del libro, la que los

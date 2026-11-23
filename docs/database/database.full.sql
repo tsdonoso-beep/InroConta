@@ -10583,4 +10583,3 @@ revoke execute on function detalle_cpe_hoja_con_retencion(text) from public, ano
 grant execute on function detalle_cpe_hoja_con_retencion(text) to authenticated;
 
 commit;
-

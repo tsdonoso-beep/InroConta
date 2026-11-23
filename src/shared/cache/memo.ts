@@ -1,25 +1,48 @@
-// A read kept in this server instance's memory for `maxAgeMs`, shared by concurrent requests.
-// A failed read is not kept, so the next request tries again. What GetDocuments and GetSalesTax
-// do by hand, for the reads that came after them.
+// A read kept in this server instance's memory, shared by concurrent requests. A failed read is
+// not kept, so the next request tries again. What GetDocuments and GetSalesTax do by hand, for
+// the reads that came after them.
+//
+// Without `watch`, the read is redone every `maxAgeMs`. With it (shared/supabase/table-versions.ts,
+// 10/11/2026), the read is redone only when one of its tables was written, or after `capMs`; if
+// the base cannot tell a version, it goes back to `maxAgeMs`. Asking costs ~1.5 KB of egress,
+// redoing a read costs what the read costs (the folders, 4 MB).
 import type { Result } from 'neverthrow';
 
-export function memoResult<T, E>(read: () => Promise<Result<T, E>>, maxAgeMs: number): (fresh?: boolean) => Promise<Result<T, E>> {
-    let cached: { at: number; value: Promise<Result<T, E>> } | null = null;
-    return (fresh = false) => {
-        if (!cached || fresh || Date.now() - cached.at > maxAgeMs) {
-            const value = read().then(
-                (r) => {
-                    if (r.isErr()) cached = null;
-                    return r;
-                },
-                (e: unknown) => {
-                    cached = null;
-                    throw e;
-                },
-            );
-            cached = { at: Date.now(), value };
+/** The version of what a read comes from (undefined: cannot tell), and the most it is kept anyway (table-versions.ts `watching`). */
+export interface Watch {
+    version: () => Promise<string | undefined>;
+    capMs: number;
+}
+
+export function memoResult<T, E>(read: () => Promise<Result<T, E>>, maxAgeMs: number, watch?: Watch): (fresh?: boolean) => Promise<Result<T, E>> {
+    let cached: { at: number; version?: string; value: Promise<Result<T, E>> } | null = null;
+
+    const start = (version?: string) => {
+        const value = read().then(
+            (r) => {
+                if (r.isErr() && cached?.value === value) cached = null;
+                return r;
+            },
+            (e: unknown) => {
+                if (cached?.value === value) cached = null;
+                throw e;
+            },
+        );
+        cached = { at: Date.now(), version, value };
+        return value;
+    };
+
+    return async (fresh = false) => {
+        const c = cached;
+        const age = c ? Date.now() - c.at : Infinity;
+        if (c && !fresh && !watch && age <= maxAgeMs) return c.value;
+        const version = watch ? await watch.version() : undefined;
+        if (cached && cached !== c) return cached.value; // another request redid it meanwhile
+        if (c && !fresh) {
+            const limit = version === undefined ? maxAgeMs : (watch?.capMs ?? maxAgeMs);
+            if (age <= limit && (version === undefined || version === c.version)) return c.value;
         }
-        return cached.value;
+        return start(version);
     };
 }
 

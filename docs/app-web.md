@@ -99,14 +99,11 @@ Lo que se hizo:
 
 1. **Pedir menos:** una lectura por pantalla (`/api/legajo/carpetas`, `/sin-oc`, `/cambios`).
    Cambios ya no espera los 3,5 s de las carpetas.
-2. **Leer en el tiempo ocioso, y guardarlo en la memoria de la pestaña** (RAM; nunca
-   localStorage ni sessionStorage): cuando la primera pantalla ya tiene sus comprobantes,
-   `_components/idle-warmup.tsx` lee, **una detrás de otra** (a la vez se estorbaban en la base: 6 s
-   y 7 s), los cambios, las facturas sin OC, las detracciones, las fichas RUC y las carpetas, salvo
-   con «ahorro de datos». Así esas pantallas abren con sus datos. Los números del menú (Impuestos,
-   Detracciones, Legajo, Sin OC, Cambios, SSCO) salen de esa memoria con `peek()`, que mira sin
-   pedir: con `use()` el menú disparaba todas las lecturas a la vez al montarse (visto el
-   14/10/2026).
+2. **Ya no se lee nada en el tiempo ocioso** (desde el 02/12/2026, `docs/ESTRATEGIA-DE-CARGA.md`).
+   Hasta entonces `_components/idle-warmup.tsx` leía entera cada sección en segundo plano y eso,
+   con el servidor releyendo en cada instancia, pasó el egress. Cada sección lee lo suyo al abrirse
+   y lo guarda en la memoria de la pestaña. Los números del menú salen de esa memoria con
+   `peek()`, que mira sin pedir: solo aparecen cuando ya se abrió la sección.
 3. **El detalle de una carpeta, en cola y de fondo:** cuesta ~0,9 s en la base porque
    `detalle_de_carpeta` calcula `evidencias_de_fuentes` y `vinculos_oc` de TODA la empresa (~1 s
    cada una) y se queda con una OC. Pedirlo al posar el ratón en cada fila saturaba la base (15 a la
@@ -165,6 +162,29 @@ Las reglas, por si se toca una lectura:
   hasta 2 h atrasado.
 - **Sin la migración, todo vuelve al tiempo de antes** (10/15 min) y se avisa una vez en el
   registro: `version_de_tablas failed`.
+
+### El libro por mes (02/12/2026)
+
+El egress se volvió a pasar: la memoria de cada instancia de Vercel se pierde en cada arranque en
+frío, y cada instancia nueva releía el libro entero. Ahora el libro viaja **por mes**:
+
+- `version_de_meses` (migración v2 020) devuelve la huella (md5) de cada mes: de sus comprobantes,
+  ítems, SIRE, OC y carpetas, constancias, retenciones y líneas de CONCAR. Se pregunta solo cuando
+  `version_de_tablas` dice que una tabla del libro se escribió. Un robot que reescribe lo mismo no
+  cambia ninguna huella.
+- `/api/comprobantes/meses` da las huellas (~2 KB); `/api/comprobantes/mes/<AAAAMM>?v=<huella>`
+  da un mes (el «mes» 0 son los comprobantes sin fecha). El servidor lee de la base solo ese mes
+  (`readMonthSource`); las OC, carpetas y DUA, que comparten todos los meses, se leen enteras una
+  vez por versión (`readSharedSource`).
+- El navegador guarda cada mes en IndexedDB con su huella (`_lib/cajones.ts`, `docs-store.ts`):
+  lo que ya tiene se pinta al instante, aunque se haya cerrado la pestaña, y solo viajan los meses
+  cuya huella cambió.
+- El detalle de un comprobante (`/api/comprobantes/lineas?…&mes=`) lee solo su mes.
+- **Falta:** Precios (`/api/comprobantes/productos`) todavía lee el libro entero.
+
+Una columna nueva del libro va en tres sitios: `READS`/`MONTH_READS` de `detail-v2-read.ts` y la
+huella de `version_de_meses` (si no, ese cambio no llega al navegador hasta que cambie otra cosa
+del mes).
 
 ## De dónde salen los datos
 

@@ -15,7 +15,7 @@ export type MenuBadges = Partial<Record<string, MenuCount & { tone: BadgeTone }>
 
 export function useMenuBadges(): MenuBadges {
     const docs = useDocs().snapshot?.docs;
-    // peek: the menu only looks at what is in memory; asking is the idle warm-up's job (idle-warmup.tsx).
+    // peek: the menu only looks at what is in memory; nothing is asked in the background (docs/ESTRATEGIA-DE-CARGA.md).
     const folders = foldersStore.peek();
     const noOc = noOcStore.peek();
     const changes = changesStore.peek();

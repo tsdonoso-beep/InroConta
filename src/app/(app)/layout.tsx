@@ -3,7 +3,6 @@ import { currentProfile, requireUser } from '../../shared/auth/session.ts';
 import { Sidebar } from './_components/sidebar.tsx';
 import { DOCS_URL } from './_comprobantes/docs-url.ts';
 import { DocsWarmup } from './_comprobantes/docs-warmup.tsx';
-import { IdleWarmup } from './_components/idle-warmup.tsx';
 import { SessionKeepAlive } from './_components/session-keep-alive.tsx';
 import { UserMenu } from './_components/user-menu.tsx';
 
@@ -14,7 +13,9 @@ export const dynamic = 'force-dynamic';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
     const [user, profile] = await Promise.all([requireUser(), currentProfile()]);
-    // The documents start travelling from the <head>, before the page's JavaScript runs.
+    // The versions of the months start travelling from the <head>, before the page's JavaScript
+    // runs. Nothing else is read in the background (docs/ESTRATEGIA-DE-CARGA.md): each section
+    // reads its own when it is opened.
     preload(DOCS_URL, { as: 'fetch', crossOrigin: 'use-credentials' });
     return (
         <div className="min-h-screen md:flex">
@@ -27,7 +28,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 {children}
             </main>
             <DocsWarmup />
-            <IdleWarmup />
             <SessionKeepAlive />
         </div>
     );

@@ -24,10 +24,10 @@ export const productsStore = resource<ProductList & { readAt: string }>('/api/co
 
 export const folderStore = keyed<FolderDetail>((id) => `/api/legajo/carpeta/${encodeURIComponent(id)}`);
 export const fichaStore = keyed<{ ficha: SunatFicha | null }>((ruc) => `/api/ruc/${encodeURIComponent(ruc)}`);
-/** Key: «ruc|serie|numero». */
+/** Key: «ruc|serie|numero|mes» (mes = the document's period, AAAAMM; 0 without one). */
 export const linesStore = keyed<DocumentLines>((key) => {
-    const [ruc, serie, numero] = key.split('|');
-    return `/api/comprobantes/lineas?${new URLSearchParams({ ruc, serie, numero })}`;
+    const [ruc, serie, numero, mes] = key.split('|');
+    return `/api/comprobantes/lineas?${new URLSearchParams({ ruc, serie, numero, mes })}`;
 });
 
 export interface RucIndex {

@@ -70,7 +70,7 @@ function PartyBits({ d, idx }: { d: Doc; idx: RucIndex }) {
 export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
     const { series, num } = splitNumber(d.number);
     // The lines are keyed by who ISSUED it (INROPRIN on a sale), not by the other party.
-    const { data: r, error } = linesStore.use(`${d.issuerRuc || d.ruc}|${series}|${num}`);
+    const { data: r, error } = linesStore.use(`${d.issuerRuc || d.ruc}|${series}|${num}|${d.period || '0'}`);
     const box = 'mb-2 rounded-[10px] border border-line bg-surface-2 px-4 pt-3.5 pb-4';
     if (error)
         return (

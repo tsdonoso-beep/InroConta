@@ -103,6 +103,75 @@ export const PART_TABLES: Record<DetailPart, readonly string[]> = {
     duas: ['orden_compra_dua', 'orden_compra'],
 };
 
+/** The parts every month shares (a DUA finds its OC among all of them): read whole, once per version. */
+export const SHARED_PARTS = ['orders', 'folders', 'duas'] as const satisfies readonly DetailPart[];
+export type SharedPart = (typeof SHARED_PARTS)[number];
+export type SharedSource = Pick<DetailSource, SharedPart>;
+export const SHARED_TABLES = [...new Set(SHARED_PARTS.flatMap((p) => PART_TABLES[p]))];
+
+/** A month of the book (comprobante.periodo, AAAAMM; 0 = without an issue date). */
+type MonthFilter = (q: Query, column: string) => Query;
+const inMonth =
+    (month: number): MonthFilter =>
+    (q, column) =>
+        month === 0 ? q.is(column, null) : q.eq(column, month);
+
+// The parts of one month: the same columns as READS (and as version_de_meses, migration v2 020),
+// filtered by the month of their comprobante through an inner join.
+const MONTH_READS: Record<Exclude<DetailPart, SharedPart>, (read: Read, companyRuc: string, month: MonthFilter) => Promise<Row[]>> = {
+    docs: (read, companyRuc, month) => read('comprobante', DOC, (q) => month(q.eq('empresa_ruc', companyRuc), 'periodo').order('id')),
+    items: (read, companyRuc, month) =>
+        read('comprobante_item', 'comprobante_id,linea,descripcion,cantidad,unidad,precio_unitario,importe,m:comprobante!inner(periodo,empresa_ruc)', (q) =>
+            month(q.eq('m.empresa_ruc', companyRuc), 'm.periodo').order('comprobante_id').order('linea'),
+        ),
+    sire: (read, companyRuc, month) =>
+        read(
+            'registro_compras',
+            'id,comprobante_id,total,tipo_cambio,base_dg,igv_dg,base_dgng,igv_dgng,base_dng,igv_dng,ultima_vez,m:comprobante!inner(periodo,empresa_ruc)',
+            (q) => month(q.eq('empresa_ruc', companyRuc), 'm.periodo').order('id'),
+        ),
+    links: (read, companyRuc, month) =>
+        read('comprobante_oc', 'comprobante_id,orden_compra_id,archivo:archivo_id(drive_id,nombre,carpeta_id),m:comprobante!inner(periodo,empresa_ruc)', (q) =>
+            month(q.eq('m.empresa_ruc', companyRuc), 'm.periodo').order('comprobante_id').order('orden_compra_id'),
+        ),
+    proofs: (read, companyRuc, month) =>
+        read(
+            'detraccion_constancia',
+            'numero_constancia,comprobante_id,fecha_pago,monto,pdf_drive_id,html_drive_id,m:comprobante!inner(periodo,empresa_ruc)',
+            (q) => month(q.eq('empresa_ruc', companyRuc), 'm.periodo').order('numero_constancia'),
+        ),
+    withholdings: (read, companyRuc, month) =>
+        read(
+            'retencion_documento',
+            'retencion_id,tipo,serie,numero,numero_pago,comprobante_id,fecha_pago,monto_retenido,' +
+                'retencion:retencion_id(serie,numero,estado,sentido,pdf_drive_id,xml_drive_id),m:comprobante!inner(periodo,empresa_ruc)',
+            (q) =>
+                month(q.eq('m.empresa_ruc', companyRuc), 'm.periodo').order('retencion_id').order('tipo').order('serie').order('numero').order('numero_pago'),
+        ),
+    concar: (read, companyRuc, month) =>
+        read(
+            'concar_registro',
+            'id,comprobante_id,periodo,asiento,total,total_asiento,diferencia,diferencia_igv,m:comprobante!inner(periodo,empresa_ruc)',
+            (q) => month(q.eq('empresa_ruc', companyRuc), 'm.periodo').order('id'),
+        ),
+};
+
+/** The parts every month shares, whole. */
+export async function readSharedSource(sb: SupabaseClient, companyRuc: string): Promise<SharedSource> {
+    const read = reader(sb);
+    const [orders, folders, duas] = await Promise.all(SHARED_PARTS.map((p) => READS[p](read, companyRuc)));
+    return { orders, folders, duas };
+}
+
+/** The rows of one month of the book, with the shared parts already read. */
+export async function readMonthSource(sb: SupabaseClient, companyRuc: string, month: number, shared: SharedSource): Promise<DetailSource> {
+    const read = reader(sb);
+    const filter = inMonth(month);
+    const parts = Object.keys(MONTH_READS) as (keyof typeof MONTH_READS)[];
+    const rows = await Promise.all(parts.map((p) => MONTH_READS[p](read, companyRuc, filter)));
+    return { ...shared, ...(Object.fromEntries(parts.map((p, i) => [p, rows[i]])) as Omit<DetailSource, SharedPart>) };
+}
+
 /**
  * The rows of the book. With `only`, just those parts are read and the rest come from `previous`
  * (the app server rereads only the parts whose tables were written); without it, all ten at once.

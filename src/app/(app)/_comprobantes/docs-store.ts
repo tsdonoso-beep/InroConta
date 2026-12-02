@@ -1,15 +1,20 @@
 'use client';
 
-// The documents in the browser, read ONCE per tab and shared by every SUNAT screen: moving from
-// Resumen to Impuestos, or changing a filter, asks the server for nothing. It lives in the module
-// (not in a component), so it survives navigations. Revalidates when the tab comes back after
-// REVALIDATE_MS (stale-while-revalidate + revalidate-on-focus): with the ETag, an unchanged book
-// costs a 304 and the screen does not move.
+// The documents in the browser, shared by every SUNAT screen, one month at a time
+// (docs/ESTRATEGIA-DE-CARGA.md): each month is kept in IndexedDB under its version (cajones.ts),
+// so what the browser already has is painted at once, even after closing the tab, and only the
+// months whose version changed travel. Asking the versions costs ~2 KB; a month never asked twice.
+// It lives in the module (not in a component), so it survives navigations. Revalidates when the
+// tab comes back after REVALIDATE_MS (stale-while-revalidate + revalidate-on-focus).
 import { useSyncExternalStore } from 'react';
 import { decodeDocs, type DocsSnapshot, type WireDocs } from '../../../modules/comprobantes/application/views.ts';
+import { borrarCajon, cajones, guardarCajon, type Cajon } from '../_lib/cajones.ts';
 import { DOCS_URL } from './docs-url.ts';
 
 const REVALIDATE_MS = 5 * 60 * 1000;
+const PREFIX = 'libro:';
+/** Months asked at once: more slow each other down in the base. */
+const AT_ONCE = 3;
 
 interface State {
     snapshot: DocsSnapshot | null;
@@ -17,14 +22,46 @@ interface State {
 }
 
 let state: State = { snapshot: null, error: null };
-let etag: string | null = null;
 let checkedAt = 0;
 let inFlight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
+/** The months there are, by month, each with its version. */
+const months = new Map<string, { version: string; snapshot: DocsSnapshot }>();
 
 function set(next: State) {
     state = next;
     listeners.forEach((l) => l());
+}
+
+/** All the months as one snapshot, as the screens have always read it. */
+function publish() {
+    const all = [...months.entries()].sort(([a], [b]) => b.localeCompare(a));
+    set({
+        snapshot: {
+            docs: all.flatMap(([, m]) => m.snapshot.docs),
+            lines: all.reduce((n, [, m]) => n + m.snapshot.lines, 0),
+            readAt: all.reduce((t, [, m]) => (m.snapshot.readAt > t ? m.snapshot.readAt : t), ''),
+            version: all.map(([k, m]) => `${k}:${m.version}`).join('|'),
+        },
+        error: null,
+    });
+}
+
+async function getJson<T>(url: string): Promise<T> {
+    const r = await fetch(url, { credentials: 'include' });
+    const body = (await r.json().catch(() => ({ error: `Error ${r.status}` }))) as T | { error: string };
+    if (!r.ok || (body && typeof body === 'object' && 'error' in body)) throw new Error((body as { error?: string }).error || `Error ${r.status}`);
+    return body as T;
+}
+
+/** Runs `work` over `items`, at most `n` at a time. */
+async function pool<T>(items: T[], n: number, work: (x: T) => Promise<void>) {
+    const queue = [...items];
+    await Promise.all(
+        Array.from({ length: Math.min(n, queue.length) }, async () => {
+            for (let x = queue.shift(); x !== undefined; x = queue.shift()) await work(x);
+        }),
+    );
 }
 
 /** Starts the read if none is running; a revalidation keeps showing what there is meanwhile. */
@@ -32,20 +69,36 @@ export function loadDocs(): Promise<void> {
     if (inFlight) return inFlight;
     inFlight = (async () => {
         try {
-            const r = await fetch(DOCS_URL, { credentials: 'include', headers: etag ? { 'If-None-Match': etag } : {} });
-            checkedAt = Date.now();
-            if (r.status === 304) return;
-            const body = (await r.json()) as WireDocs | { error: string };
-            if (!r.ok || 'error' in body) {
-                console.error('[docs] the server could not read the documents', r.status, body);
-                if (!state.snapshot) set({ snapshot: null, error: 'error' in body ? body.error : `Error ${r.status}` });
-                return;
+            // What this browser already kept: on screen at once, before asking anything.
+            if (!months.size) {
+                const kept = await cajones<WireDocs>(PREFIX);
+                for (const c of kept) months.set(c.key.slice(PREFIX.length), { version: c.version, snapshot: decodeDocs(c.data) });
+                if (kept.length) publish();
             }
-            etag = r.headers.get('ETag');
-            set({ snapshot: decodeDocs(body), error: null });
+            const { months: versions } = await getJson<{ months: Record<string, string> }>(DOCS_URL);
+            checkedAt = Date.now();
+            let changed = false;
+            for (const m of [...months.keys()])
+                if (!(m in versions)) {
+                    months.delete(m);
+                    void borrarCajon(PREFIX + m);
+                    changed = true;
+                }
+            // The newest months first: they are the ones the screens open on.
+            const stale = Object.keys(versions)
+                .filter((m) => months.get(m)?.version !== versions[m])
+                .sort((a, b) => b.localeCompare(a));
+            await pool(stale, AT_ONCE, async (m) => {
+                const body = await getJson<{ version: string; wire: WireDocs }>(`/api/comprobantes/mes/${m}?v=${encodeURIComponent(versions[m])}`);
+                months.set(m, { version: body.version, snapshot: decodeDocs(body.wire) });
+                const cajon: Cajon<WireDocs> = { key: PREFIX + m, version: body.version, data: body.wire };
+                void guardarCajon(cajon);
+                changed = true;
+            });
+            if (changed || !state.snapshot) publish();
         } catch (e) {
-            console.error('[docs] request failed', e);
-            if (!state.snapshot) set({ snapshot: null, error: 'No se pudo conectar con el servidor.' });
+            console.error('[docs] reading the documents failed', e);
+            if (!state.snapshot) set({ snapshot: null, error: e instanceof Error ? e.message : 'No se pudo conectar con el servidor.' });
         } finally {
             inFlight = null;
         }

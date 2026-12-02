@@ -6,8 +6,10 @@ import 'server-only';
 import { COMPANY_RUC } from '../../shared/config/company.ts';
 import { VERSION_CAP_MS } from '../../shared/supabase/table-versions.ts';
 import { GetDocuments } from './application/use-cases/GetDocuments.ts';
+import { GetMonthDocs } from './application/use-cases/GetMonthDocs.ts';
 import { GetSalesTax } from './application/use-cases/GetSalesTax.ts';
 import { SupabaseDetailLinesAdapter } from './infrastructure/SupabaseDetailLinesAdapter.ts';
+import { SupabaseMonthBookAdapter } from './infrastructure/SupabaseMonthBookAdapter.ts';
 import { SupabaseSalesTaxAdapter } from './infrastructure/SupabaseSalesTaxAdapter.ts';
 
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
@@ -17,11 +19,17 @@ const TWO_MINUTES = 2 * 60 * 1000;
 // Whether the book changed is asked every 2 min (~1.5 KB); a part is read only when it did, and all
 // of it every 2 h (VERSION_CAP_MS).
 const documents = new GetDocuments(new SupabaseDetailLinesAdapter(COMPANY_RUC), FIFTEEN_MINUTES, TWO_MINUTES, VERSION_CAP_MS);
+// The book one month at a time (docs/ESTRATEGIA-DE-CARGA.md): what the screens read since 02/12/2026.
+const months = new GetMonthDocs(new SupabaseMonthBookAdapter(COMPANY_RUC));
 const salesTax = new GetSalesTax(new SupabaseSalesTaxAdapter(), COMPANY_RUC, FIFTEEN_MINUTES);
 
 export const getDocuments = (fresh = false) => documents.execute(fresh);
 /** Everything bought, with its price month by month (Precios). */
 export const getProducts = () => documents.products();
-/** The lines of one document (Buscar factura). */
-export const getDocumentLines = (ruc: string, series: string, number: string) => documents.linesOf(ruc, series, number);
+/** The fingerprint of each month of the book. */
+export const getMonthVersions = () => months.versions();
+/** One month of the documents. */
+export const getMonthDocs = (month: string) => months.month(month);
+/** The lines of one document (Buscar factura), from its month. */
+export const getDocumentLines = (ruc: string, series: string, number: string, month: string) => months.linesOf(ruc, series, number, month);
 export const getSalesTax = () => salesTax.execute();

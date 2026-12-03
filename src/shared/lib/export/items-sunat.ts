@@ -8,6 +8,7 @@
 // repetida en cada ítem. Como la otra hoja, cada columna se manda con su tipo
 // para que Google no adivine —y ordene mal— fechas y series.
 
+import { COMPANY_RUC } from '../../config/company.ts';
 import { fechaCorta, nombreDeTipo, type TipoColumna } from './comprobantes-sunat.ts';
 
 /** Una línea de detalle, tal como la devuelve `detalle_cpe`. */
@@ -116,6 +117,7 @@ export const CABECERAS_ITEMS = [
     'Origen',
     'RUC proveedor',
     'Proveedor',
+    'Cliente',
     'Tipo',
     'Serie',
     'Número',
@@ -175,7 +177,6 @@ export const CABECERAS_ITEMS = [
     'Retención: estado',
     'Placa',
     'RUC cliente',
-    'Cliente',
     'DUA (número completo)',
 ];
 
@@ -184,6 +185,7 @@ export const TIPOS_ITEMS: TipoColumna[] = [
     'texto', // Origen
     'texto', // RUC proveedor
     'texto', // Proveedor
+    'texto', // Cliente
     'texto', // Tipo
     'texto', // Serie
     'texto', // Número
@@ -242,7 +244,6 @@ export const TIPOS_ITEMS: TipoColumna[] = [
     'texto', // Retención: estado
     'texto', // Placa
     'texto', // RUC cliente
-    'texto', // Cliente
     'texto', // DUA (número completo)
 ];
 
@@ -256,6 +257,18 @@ const ORIGEN: Record<string, string> = {
     OTRO: 'Otro',
 };
 
+const INROPRIN = { ruc: COMPANY_RUC, nombre: 'INDUSTRIAS ROLAND PRINT S.A.C.' };
+
+/**
+ * A quién se le emitió. Si el XML trae el receptor, ese; si no, lo que no emite
+ * INROPRIN es una compra, y el cliente es INROPRIN. Una venta sin receptor queda vacía.
+ */
+export function clienteDe(f: FilaDetalleCpe): { ruc: string; nombre: string } {
+    if (f.clienteRuc || f.clienteNombre) return { ruc: f.clienteRuc ?? '', nombre: f.clienteNombre ?? '' };
+    if (f.proveedorRuc && f.proveedorRuc !== INROPRIN.ruc) return INROPRIN;
+    return { ruc: '', nombre: '' };
+}
+
 export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
     return [
         CABECERAS_ITEMS,
@@ -264,6 +277,7 @@ export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
             ORIGEN[f.origen ?? ''] ?? f.origen ?? '',
             f.proveedorRuc ?? '',
             f.proveedorNombre ?? '',
+            clienteDe(f).nombre,
             nombreDeTipo(f.tipoComprobante),
             f.serie ?? '',
             f.numero ?? '',
@@ -321,8 +335,7 @@ export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
             f.retencionXml ?? '',
             f.retencionEstado ?? '',
             f.placa ?? '',
-            f.clienteRuc ?? '',
-            f.clienteNombre ?? '',
+            clienteDe(f).ruc,
             f.duaNumero ?? '',
         ]),
     ];

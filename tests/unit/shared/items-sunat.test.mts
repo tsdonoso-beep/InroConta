@@ -1,0 +1,36 @@
+// The DETALLE tab (src/shared/lib/export/items-sunat.ts): «Cliente» sits next to «Proveedor», and
+// what INROPRIN did not issue is a purchase, so its customer is INROPRIN.
+import { describe, expect, it } from 'vitest';
+import { CABECERAS_ITEMS, clienteDe, filasItemsSunat, TIPOS_ITEMS, type FilaDetalleCpe } from '../../../src/shared/lib/export/items-sunat.ts';
+
+const fila = (extra: Partial<FilaDetalleCpe>) => ({ proveedorRuc: '20100000001', proveedorNombre: 'ACME S.A.C.', ...extra }) as FilaDetalleCpe;
+
+describe('clienteDe', () => {
+    it('is INROPRIN on a purchase without a receiver', () => {
+        expect(clienteDe(fila({}))).toEqual({ ruc: '20512201611', nombre: 'INDUSTRIAS ROLAND PRINT S.A.C.' });
+    });
+
+    it('keeps the receiver the XML names', () => {
+        expect(clienteDe(fila({ proveedorRuc: '20512201611', clienteRuc: '20600000002', clienteNombre: 'CLIENTE S.A.' }))).toEqual({
+            ruc: '20600000002',
+            nombre: 'CLIENTE S.A.',
+        });
+    });
+
+    it('stays empty on a sale without a receiver', () => {
+        expect(clienteDe(fila({ proveedorRuc: '20512201611' }))).toEqual({ ruc: '', nombre: '' });
+    });
+});
+
+describe('filasItemsSunat', () => {
+    it('puts «Cliente» right after «Proveedor», once, with a type per column', () => {
+        const [cabecera, primera] = filasItemsSunat([fila({})]);
+        const i = cabecera.indexOf('Proveedor');
+        expect(cabecera[i + 1]).toBe('Cliente');
+        expect(cabecera.filter((c) => c === 'Cliente')).toHaveLength(1);
+        expect(primera[i + 1]).toBe('INDUSTRIAS ROLAND PRINT S.A.C.');
+        expect(primera[cabecera.indexOf('RUC cliente')]).toBe('20512201611');
+        expect(primera).toHaveLength(CABECERAS_ITEMS.length);
+        expect(TIPOS_ITEMS).toHaveLength(CABECERAS_ITEMS.length);
+    });
+});

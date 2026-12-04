@@ -61,6 +61,13 @@ on:
         type: choice
         options: [api, ui]
         default: api
+      cuenta:
+        description: >-
+          Con qué usuario secundario de SOL entrar. SUNAT corta por usuario («User rate
+          limit»): con «sire» esta corrida puede ir a la par de «extraer rango», que usa el ampliado.
+        type: choice
+        options: [ampliada, sire]
+        default: ampliada
 
 permissions:
   contents: read
@@ -106,8 +113,9 @@ jobs:
       - name: Bajar XML y PDF por la API, archivar en Drive y guardar en la base
         env:
           SUNAT_RUC: ${{ secrets.SUNAT_RUC }}
-          SUNAT_SOL_USUARIO: ${{ secrets.SUNAT_SOL_USUARIO }}
-          SUNAT_SOL_CLAVE: ${{ secrets.SUNAT_SOL_CLAVE }}
+          # Vacíos con cuenta=sire: el script cae a los SUNAT_INROPRIN_* (el usuario del SIRE).
+          SUNAT_SOL_USUARIO: ${{ inputs.cuenta != 'sire' && secrets.SUNAT_SOL_USUARIO || '' }}
+          SUNAT_SOL_CLAVE: ${{ inputs.cuenta != 'sire' && secrets.SUNAT_SOL_CLAVE || '' }}
           SUNAT_INROPRIN_USUARIO: ${{ secrets.SUNAT_INROPRIN_USUARIO }}
           SUNAT_INROPRIN_CLAVE: ${{ secrets.SUNAT_INROPRIN_CLAVE }}
           SUNAT_DRIVE_FOLDER: ${{ secrets.SUNAT_DRIVE_FOLDER }}

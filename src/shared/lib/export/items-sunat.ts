@@ -117,6 +117,7 @@ export const CABECERAS_ITEMS = [
     'Origen',
     'RUC proveedor',
     'Proveedor',
+    'RUC cliente',
     'Cliente',
     'Tipo',
     'Serie',
@@ -176,7 +177,6 @@ export const CABECERAS_ITEMS = [
     'XML comprobante de retención',
     'Retención: estado',
     'Placa',
-    'RUC cliente',
     'DUA (número completo)',
 ];
 
@@ -185,6 +185,7 @@ export const TIPOS_ITEMS: TipoColumna[] = [
     'texto', // Origen
     'texto', // RUC proveedor
     'texto', // Proveedor
+    'texto', // RUC cliente
     'texto', // Cliente
     'texto', // Tipo
     'texto', // Serie
@@ -243,7 +244,6 @@ export const TIPOS_ITEMS: TipoColumna[] = [
     'texto', // XML comprobante de retención
     'texto', // Retención: estado
     'texto', // Placa
-    'texto', // RUC cliente
     'texto', // DUA (número completo)
 ];
 
@@ -277,6 +277,7 @@ export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
             ORIGEN[f.origen ?? ''] ?? f.origen ?? '',
             f.proveedorRuc ?? '',
             f.proveedorNombre ?? '',
+            clienteDe(f).ruc,
             clienteDe(f).nombre,
             nombreDeTipo(f.tipoComprobante),
             f.serie ?? '',
@@ -335,7 +336,6 @@ export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
             f.retencionXml ?? '',
             f.retencionEstado ?? '',
             f.placa ?? '',
-            clienteDe(f).ruc,
             f.duaNumero ?? '',
         ]),
     ];

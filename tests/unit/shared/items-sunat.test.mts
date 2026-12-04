@@ -1,4 +1,4 @@
-// The DETALLE tab (src/shared/lib/export/items-sunat.ts): «Cliente» sits next to «Proveedor», and
+// The DETALLE tab (src/shared/lib/export/items-sunat.ts): «RUC cliente | Cliente» sit next to «Proveedor», and
 // what INROPRIN did not issue is a purchase, so its customer is INROPRIN.
 import { describe, expect, it } from 'vitest';
 import { CABECERAS_ITEMS, clienteDe, filasItemsSunat, TIPOS_ITEMS, type FilaDetalleCpe } from '../../../src/shared/lib/export/items-sunat.ts';
@@ -23,13 +23,13 @@ describe('clienteDe', () => {
 });
 
 describe('filasItemsSunat', () => {
-    it('puts «Cliente» right after «Proveedor», once, with a type per column', () => {
+    it('puts «RUC cliente | Cliente» right after «Proveedor», once, with a type per column', () => {
         const [cabecera, primera] = filasItemsSunat([fila({})]);
         const i = cabecera.indexOf('Proveedor');
-        expect(cabecera[i + 1]).toBe('Cliente');
-        expect(cabecera.filter((c) => c === 'Cliente')).toHaveLength(1);
-        expect(primera[i + 1]).toBe('INDUSTRIAS ROLAND PRINT S.A.C.');
-        expect(primera[cabecera.indexOf('RUC cliente')]).toBe('20512201611');
+        expect(cabecera.slice(i - 1, i + 3)).toEqual(['RUC proveedor', 'Proveedor', 'RUC cliente', 'Cliente']);
+        expect(cabecera.filter((c) => c === 'RUC cliente')).toHaveLength(1);
+        expect(primera[i + 1]).toBe('20512201611');
+        expect(primera[i + 2]).toBe('INDUSTRIAS ROLAND PRINT S.A.C.');
         expect(primera).toHaveLength(CABECERAS_ITEMS.length);
         expect(TIPOS_ITEMS).toHaveLength(CABECERAS_ITEMS.length);
     });

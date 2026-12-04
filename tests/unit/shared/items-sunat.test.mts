@@ -1,7 +1,15 @@
 // The DETALLE tab (src/shared/lib/export/items-sunat.ts): «RUC cliente | Cliente» sit next to «Proveedor», and
 // what INROPRIN did not issue is a purchase, so its customer is INROPRIN.
 import { describe, expect, it } from 'vitest';
-import { CABECERAS_ITEMS, clienteDe, filasItemsSunat, TIPOS_ITEMS, type FilaDetalleCpe } from '../../../src/shared/lib/export/items-sunat.ts';
+import {
+    ADUANAS,
+    CABECERAS_ITEMS,
+    clienteDe,
+    filasItemsSunat,
+    proveedorDe,
+    TIPOS_ITEMS,
+    type FilaDetalleCpe,
+} from '../../../src/shared/lib/export/items-sunat.ts';
 
 const fila = (extra: Partial<FilaDetalleCpe>) => ({ proveedorRuc: '20100000001', proveedorNombre: 'ACME S.A.C.', ...extra }) as FilaDetalleCpe;
 
@@ -32,5 +40,17 @@ describe('filasItemsSunat', () => {
         expect(primera[i + 2]).toBe('INDUSTRIAS ROLAND PRINT S.A.C.');
         expect(primera).toHaveLength(CABECERAS_ITEMS.length);
         expect(TIPOS_ITEMS).toHaveLength(CABECERAS_ITEMS.length);
+    });
+});
+
+describe('proveedorDe', () => {
+    it('is Aduanas on a DUA, and INROPRIN is its customer', () => {
+        const dua = fila({ tipoComprobante: '53', proveedorRuc: '0', proveedorNombre: 'INDUSTRIAS ROLAND PRINT S.A.C' });
+        expect(proveedorDe(dua)).toEqual(ADUANAS);
+        expect(clienteDe(dua).ruc).toBe('20512201611');
+    });
+
+    it('keeps the issuer on any other document', () => {
+        expect(proveedorDe(fila({}))).toEqual({ ruc: '20100000001', nombre: 'ACME S.A.C.' });
     });
 });

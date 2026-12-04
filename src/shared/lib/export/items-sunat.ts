@@ -269,14 +269,26 @@ export function clienteDe(f: FilaDetalleCpe): { ruc: string; nombre: string } {
     return { ruc: '', nombre: '' };
 }
 
+/** Quien emite una DUA (tipo 53) es SUNAT, como Aduanas. */
+export const ADUANAS = { ruc: '20131312955', nombre: 'SUNAT - ADUANAS' };
+
+/**
+ * Quién emitió. En una DUA el SIRE no trae proveedor (documento «0», que en la
+ * base quedó con el nombre de INROPRIN): la emite Aduanas, e INROPRIN es el cliente.
+ */
+export function proveedorDe(f: FilaDetalleCpe): { ruc: string; nombre: string } {
+    if (f.tipoComprobante === '53' && (!f.proveedorRuc || f.proveedorRuc === '0')) return ADUANAS;
+    return { ruc: f.proveedorRuc ?? '', nombre: f.proveedorNombre ?? '' };
+}
+
 export function filasItemsSunat(filas: FilaDetalleCpe[]): string[][] {
     return [
         CABECERAS_ITEMS,
         ...filas.map((f) => [
             f.periodo ?? '',
             ORIGEN[f.origen ?? ''] ?? f.origen ?? '',
-            f.proveedorRuc ?? '',
-            f.proveedorNombre ?? '',
+            proveedorDe(f).ruc,
+            proveedorDe(f).nombre,
             clienteDe(f).ruc,
             clienteDe(f).nombre,
             nombreDeTipo(f.tipoComprobante),

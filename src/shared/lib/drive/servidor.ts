@@ -342,10 +342,10 @@ async function crearHojaVacia(drive: Drive, hojas: Hojas, nombre: string, destin
  * Desde qué período va la hoja principal. Lo anterior se publica aparte, un
  * archivo por año («COMPROBANTES SUNAT 2025»), en la misma carpeta.
  *
- * Pedido de Contabilidad (30/09/2026): el SIRE ya trae septiembre–diciembre
- * de 2025 y no querían mezclarlo con 2026 en la hoja de todos los días.
+ * Desde el 04/12/2026 todo 2025 va en la hoja principal: Contabilidad lo
+ * quiere junto con 2026, en una sola hoja. Antes de 2025 no hay datos.
  */
-export const HOJA_PRINCIPAL_DESDE = process.env.HOJA_PRINCIPAL_DESDE?.trim() || '202601';
+export const HOJA_PRINCIPAL_DESDE = process.env.HOJA_PRINCIPAL_DESDE?.trim() || '202501';
 
 /**
  * Parte las filas de una hoja (con cabecera) por la columna «Período»: las de

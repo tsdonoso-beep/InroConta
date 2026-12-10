@@ -265,6 +265,7 @@ const INROPRIN = { ruc: COMPANY_RUC, nombre: 'INDUSTRIAS ROLAND PRINT S.A.C.' };
  */
 export function clienteDe(f: FilaDetalleCpe): { ruc: string; nombre: string } {
     if (f.clienteRuc || f.clienteNombre) return { ruc: f.clienteRuc ?? '', nombre: f.clienteNombre ?? '' };
+    if (f.tipoComprobante === '53') return INROPRIN;
     if (f.proveedorRuc && f.proveedorRuc !== INROPRIN.ruc) return INROPRIN;
     return { ruc: '', nombre: '' };
 }
@@ -274,10 +275,12 @@ export const ADUANAS = { ruc: '20131312955', nombre: 'SUNAT - ADUANAS' };
 
 /**
  * Quién emitió. En una DUA el SIRE no trae proveedor (documento «0», que en la
- * base quedó con el nombre de INROPRIN): la emite Aduanas, e INROPRIN es el cliente.
+ * base quedó con el nombre de INROPRIN) o trae el RUC de INROPRIN: la emite
+ * Aduanas, e INROPRIN es el cliente.
  */
 export function proveedorDe(f: FilaDetalleCpe): { ruc: string; nombre: string } {
-    if (f.tipoComprobante === '53' && (!f.proveedorRuc || f.proveedorRuc === '0')) return ADUANAS;
+    const sinEmisor = !f.proveedorRuc || f.proveedorRuc === '0' || f.proveedorRuc === INROPRIN.ruc;
+    if (f.tipoComprobante === '53' && sinEmisor) return ADUANAS;
     return { ruc: f.proveedorRuc ?? '', nombre: f.proveedorNombre ?? '' };
 }
 

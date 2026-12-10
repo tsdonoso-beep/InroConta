@@ -50,6 +50,12 @@ describe('proveedorDe', () => {
         expect(clienteDe(dua).ruc).toBe('20512201611');
     });
 
+    it('is Aduanas on a DUA that SUNAT sends with INROPRIN as issuer', () => {
+        const dua = fila({ tipoComprobante: '53', proveedorRuc: '20512201611', proveedorNombre: 'INROPRIN' });
+        expect(proveedorDe(dua)).toEqual(ADUANAS);
+        expect(clienteDe(dua).ruc).toBe('20512201611');
+    });
+
     it('keeps the issuer on any other document', () => {
         expect(proveedorDe(fila({}))).toEqual({ ruc: '20100000001', nombre: 'ACME S.A.C.' });
     });

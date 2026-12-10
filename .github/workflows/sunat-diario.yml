@@ -15,6 +15,10 @@ on:
     # en cualquier momento de esa hora, lo cual da igual para algo diario.
     - cron: '0 12 * * *'
     - cron: '0 21 * * *'
+    # Barrido semanal, domingo 01:00 en Lima: repasa los últimos seis meses.
+    # Lo diario solo mira el mes en curso y el anterior, así que una compra con
+    # fecha de hace dos meses que el proveedor recién reporta se perdería.
+    - cron: '0 6 * * 0'
   # Para poder dispararlo a mano desde la pestaña Actions sin esperar al día
   # siguiente. Es como se prueba la primera vez, y también como se rellenan
   # meses viejos cuando se agrega una columna nueva.
@@ -39,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     # SUNAT encola el pedido y hay que esperarlo; el corte por omisión son
     # seis horas, que para esto es una eternidad.
-    timeout-minutes: 25
+    timeout-minutes: 40
 
     steps:
       # v5 en adelante corren sobre Node 24 por su cuenta. Con las v4, GitHub
@@ -61,7 +65,14 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Consultar el mes en curso y el anterior
+      - name: Calcular los seis meses del barrido semanal
+        id: semanal
+        if: github.event.schedule == '0 6 * * 0'
+        run: |
+          p=""; for i in 0 1 2 3 4 5; do p="$p${p:+,}$(date -d "$(date +%Y-%m-15) -$i month" +%Y%m)"; done
+          echo "periodos=$p" >> "$GITHUB_OUTPUT"
+
+      - name: Consultar el mes en curso y el anterior (o los del barrido)
         env:
           # The v2 base with the service key: the only base the robots use since 22/10/2026.
           SUPABASE_URL_V2: ${{ secrets.SUPABASE_URL_V2 }}
@@ -75,7 +86,7 @@ jobs:
           GOOGLE_SA_EMAIL: ${{ secrets.GOOGLE_SA_EMAIL }}
           GOOGLE_SA_PRIVATE_KEY: ${{ secrets.GOOGLE_SA_PRIVATE_KEY }}
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
-          PERIODOS: ${{ inputs.periodos }}
+          PERIODOS: ${{ inputs.periodos || steps.semanal.outputs.periodos }}
           SOLO_PUBLICAR: ${{ inputs.solo_publicar && '1' || '' }}
         # con-bitacora: hora y nivel en cada línea y scripts/out/logs/<script>-<fecha>/ (eventos, HTTP con error, resumen).
         run: node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --import ./scripts/local/comun/con-bitacora.mts scripts/sunat-diario.mts

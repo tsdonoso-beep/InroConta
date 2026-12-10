@@ -38,6 +38,11 @@ on:
     # SUNAT diario, que ya alcanzó a traer la lista del SIRE.
     - cron: '15 12 * * *'
     - cron: '15 21 * * *'
+    # Barrido semanal, domingo 03:00 en Lima: los últimos 35 días, mes por mes.
+    # Lo diario pide ayer y hoy por fecha de emisión, así que lo que se envía a
+    # SUNAT días después de su fecha no aparece. Una vez por semana no gasta la
+    # cuota que gastaría un rango ancho todos los días.
+    - cron: '0 8 * * 0'
   workflow_dispatch:
     inputs:
       debug:
@@ -108,11 +113,12 @@ jobs:
       # Solo aplica al cron: la corrida manual sigue mandando sus propias
       # fechas (o las por omisión del script, 30 días, pensadas para rellenar
       # meses viejos a mano). El cron nunca debe heredar ese rango ancho.
-      - name: Calcular el rango de la corrida programada (ayer y hoy)
+      - name: Calcular el rango de la corrida programada (ayer y hoy, o 35 días el domingo)
         id: rango
         if: github.event_name == 'schedule'
         run: |
-          echo "desde=$(date -d 'yesterday' +%d/%m/%Y)" >> "$GITHUB_OUTPUT"
+          atras="${{ github.event.schedule == '0 8 * * 0' && '35 days ago' || 'yesterday' }}"
+          echo "desde=$(date -d "$atras" +%d/%m/%Y)" >> "$GITHUB_OUTPUT"
           echo "hasta=$(date +%d/%m/%Y)" >> "$GITHUB_OUTPUT"
 
       - name: Entrar a SOL y (si no es depuración) bajar los XML
@@ -149,6 +155,8 @@ jobs:
           # baja «SUNAT CPE por API» (sunat-cpe-api.yml), ~100 veces más rápido.
           # Aquí quedan lo emitido, las notas y las boletas, que la API no cubre.
           TIPOS_CONSULTA: ${{ inputs.tipo_consulta || 'FE Emitidas,NC Emitidas,NC Recibidas,ND Emitidas,ND Recibidas,BVE Emitidas,BVE Recibidas,NC-BVE Emitidas,ND-BVE Emitidas' }}
+          # El barrido semanal pide una consulta por mes, como extraer-cpe-rango.
+          PARTIR_POR_MES: ${{ github.event.schedule == '0 8 * * 0' && '1' || '' }}
           PROBAR_IMPRIMIR: ${{ inputs.rango_prueba_imprimir && '1' || '0' }}
           RANGO_PRUEBA_IMPRIMIR: ${{ inputs.rango_prueba_imprimir }}
         # con-bitacora: hora y nivel en cada línea y scripts/out/logs/<script>-<fecha>/ (eventos, HTTP con error, resumen).

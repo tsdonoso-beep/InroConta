@@ -127,11 +127,16 @@ async function consultar(periodo: string): Promise<boolean> {
         console.log(`  ⚠ ${lectura.rucSospechoso} fila(s) con algo sin forma de RUC/DNI: se guardaron sin proveedor.`);
     }
 
-    const { data: g, error: eG } = await sb.rpc('guardar_comprobantes_sunat', {
-        p_empresa_ruc: cred.ruc,
-        p_periodo: periodo,
-        p_filas: filas,
-    });
+    // Un mes grande puede pasarse del statement timeout cuando otra corrida
+    // está guardando a la vez (agosto 2026, 3163 filas, 10/12/2026). Al
+    // reintentar sale: se espera un poco y se repite, hasta tres veces.
+    const guardar = () => sb.rpc('guardar_comprobantes_sunat', { p_empresa_ruc: cred.ruc, p_periodo: periodo, p_filas: filas });
+    let { data: g, error: eG } = await guardar();
+    for (let i = 2; eG && /statement timeout/i.test(eG.message) && i <= 3; i++) {
+        console.log(`  ⚠ la base tardó demasiado al guardar; reintento ${i} de 3 en 30 s.`);
+        await new Promise((r) => setTimeout(r, 30000));
+        ({ data: g, error: eG } = await guardar());
+    }
     if (eG) throw new Error(`No se pudieron guardar: ${eG.message}`);
     const guardado = (Array.isArray(g) ? g[0] : g) ?? { nuevos: 0, cambiados: 0 };
     console.log(`  ${guardado.nuevos} nuevos · ${guardado.cambiados} distintos de la última vez`);

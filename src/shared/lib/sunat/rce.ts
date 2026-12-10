@@ -433,9 +433,15 @@ export function normalizarNumero(v: string | null): string | null {
  * Devuelve null cuando no hay nada: una factura normal trae estas columnas
  * vacías, y un objeto con cuatro nulos dentro se lee como «modifica algo»
  * cuando no modifica nada.
+ *
+ * Un tipo que no es un código de dos caracteres es una fila con las columnas
+ * corridas (julio 2026, RUC 20613701681: «3.416» como tipo y una fecha como
+ * serie). Esa referencia no se puede leer, y guardarla tumbaba el mes entero
+ * («value too long for type character(2)»): se deja sin referencia.
  */
-function modificaDe(celdas: string[], dame: (c: string[], campo: Campo) => string): FilaRce['modifica'] {
+export function modificaDe(celdas: string[], dame: (c: string[], campo: Campo) => string): FilaRce['modifica'] {
     const tipo = codigoTipo(dame(celdas, 'modificaTipo'));
+    if (tipo && !/^[0-9A-Z]{2}$/.test(tipo)) return null;
     const serie = dame(celdas, 'modificaSerie').trim().toUpperCase() || null;
     const numero = normalizarNumero(dame(celdas, 'modificaNumero'));
     const fechaEmision = aFecha(dame(celdas, 'modificaFecha'));

@@ -10,7 +10,7 @@
 // Variables: PERIODO (202608,202609) · VIA · WORKERS (8) · LIMITE (0 = todos) · ORDEN (antiguo|reciente)
 //   HEADLESS (1) · RAMPA_S (UI 8 / API 1) · MAX_INTENTOS (6) · ESPERA_CAIDO_S (API 30 / UI 300) · SUBIDAS (10)
 //   LOTE_GUARDADO (20) · PUBLICAR (fin|nunca) · CON_PDF (1) · PDF_EN_PARALELO (6) · BARRA (1)
-//   MODO_SESION (compartida|separada, solo UI)
+//   MODO_SESION (compartida|separada, solo UI) · PESTANAS_PDF (2: pestañas que arman el PDF de los correlativos de 8 dígitos)
 // Nunca correrlo a la vez que un workflow que use la misma cuenta de SOL.
 
 import { writeFileSync } from 'node:fs';
@@ -24,6 +24,7 @@ import { Tuberia, type Trabajador } from './comun/tuberia.mts';
 import { abrirNavegador, nuevoContexto, entrar } from './sol/sesion.mts';
 import { TrabajadorUi } from './sol/trabajador-ui.mts';
 import { Renovador, TrabajadorApi } from './api/trabajador-api.mts';
+import { ArmadorPdf } from './api/pdf-recuadro.mts';
 import type { BrowserContext } from 'playwright';
 
 const VIA = texto('VIA', 'api') === 'ui' ? 'ui' : 'api';
@@ -106,7 +107,10 @@ if (VIA === 'api') {
     renovador = new Renovador(b, principal, login);
     await renovador.listo();
     const conPdf = texto('CON_PDF', '1') !== '0';
-    trabajadores = Array.from({ length: cantidad }, (_, i) => new TrabajadorApi(b, renovador!, i + 1, conPdf));
+    // Los correlativos de 8 dígitos llevan el PDF del recuadro: el de /01 corta el número (api/pdf-recuadro.mts).
+    const r = renovador;
+    const armador = new ArmadorPdf(b, () => r.ctx, num('PESTANAS_PDF', 2));
+    trabajadores = Array.from({ length: cantidad }, (_, i) => new TrabajadorApi(b, r, i + 1, conPdf, armador));
 } else {
     const contextos: BrowserContext[] = [];
     for (let i = 0; i < cantidad; i++) {

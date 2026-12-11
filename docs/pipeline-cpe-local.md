@@ -118,6 +118,10 @@ WORKERS=8 ORDEN=reciente PERIODO=202603,202604,202605 pnpm cpe:local
 # Rellenar el PDF de lo que ya está guardado sin PDF (todos los meses)
 MODO=pdf WORKERS=4 PERIODO=todos pnpm cpe:local
 
+# Rehacer los PDF con el número cortado (correlativos de 8 dígitos, ver §6)
+pnpm cpe:pdf-recortados              # arma y deja en disco, para mirar
+DRIVE=1 pnpm cpe:pdf-recortados      # además reemplaza el archivo en Drive
+
 # Cómo van las corridas de hoy (desde otra terminal, no las toca)
 pnpm cpe:estado
 
@@ -151,6 +155,7 @@ Windows en «Nunca». Si se suspende, la corrida se congela.
 | `ORDEN`                           | `antiguo`                    | `reciente` = lo más nuevo primero                                    |
 | `SUBIDAS` · `PDF_EN_PARALELO`     | `6` · `6`                    | Paralelo en Drive y en PDF                                           |
 | `MAX_INTENTOS` · `ESPERA_CAIDO_S` | `6` · `30`                   | Reintentos por comprobante y espera tras un 500                      |
+| `PESTANAS_PDF`                    | `2`                          | Pestañas que arman el PDF de los correlativos de 8 dígitos (§6)      |
 | `LOTE_GUARDADO`                   | `20`                         | Cada cuántos se guarda en Supabase                                   |
 | `PUBLICAR`                        | `fin`                        | `nunca` = no republicar la hoja de detalle al final                  |
 | `HEADLESS` · `BARRA`              | `1` · `1`                    | `0` = ver el navegador · `0` = sin barra de progreso                 |
@@ -205,6 +210,17 @@ dijo que no existe. No se vuelve a pedir salvo con `REINTENTAR_NO_EXISTE=1`.
   11 agotados en ago+sep. Pendiente probar esos por pantalla (`VIA=ui`).
 - El PDF da 500 mucho más que el XML; por eso tiene su cola con 4 intentos
   (0, 3, 10, 30 s) y, si igual falla, el XML se guarda solo.
+- **El PDF de `/01` corta a 7 dígitos los correlativos de 8** (10/12/2026:
+  BBVA FB30-30543909 sale «FB30 - 3054390»; pasa con todo emisor). El botón
+  «Descargar PDF» del recuadro no usa `/01`: la app lo arma en el navegador
+  (jsPDF) con la cabecera, y sale completo y con la misma leyenda de SUNAT. Por
+  eso, para 8 dígitos, `api/pdf-recuadro.mts` pide la cabecera por la API
+  (5 intentos: 0, 5, 15, 30, 60 s; es lo que más falla), responde con ella la
+  consulta del formulario en una pestaña de la misma sesión y aprieta el botón:
+  ~3 s por pestaña. Nunca se cae al PDF de `/01`; si no sale, queda en
+  `pdf-faltantes.jsonl`. Los ya guardados con el número cortado se rehacen con
+  `pnpm cpe:pdf-recortados` (reemplaza el mismo archivo de Drive y lo marca con
+  `appProperties.recuadro=1` para no repetirlo).
 - La lista masiva por rango de fechas (`…/comprobantes/{ruc}-{tipo}-2?fecEmisionIni=…`)
   responde 404 con los parámetros probados. No hace falta hoy.
 

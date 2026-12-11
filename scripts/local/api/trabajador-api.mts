@@ -6,6 +6,7 @@ import { clave, type Pendiente } from '../comun/tipos.mts';
 import type { Tarea, Trabajador, Resultado } from '../comun/tuberia.mts';
 import { abrirFormulario, entrar, nuevoContexto, Token } from '../sol/sesion.mts';
 import { ClienteApi } from './cliente.mts';
+import { cabeceraDe, necesitaRecuadro, type ArmadorPdf } from './pdf-recuadro.mts';
 
 /**
  * Mantiene vivo el token: la primera vez y cada vez que vence o SUNAT
@@ -105,11 +106,13 @@ export class TrabajadorApi implements Trabajador {
     private api: ClienteApi;
     private renovador: Renovador;
     private conPdf: boolean;
+    private armador: ArmadorPdf | null;
 
-    constructor(b: Bitacora, renovador: Renovador, n: number, conPdf: boolean) {
+    constructor(b: Bitacora, renovador: Renovador, n: number, conPdf: boolean, armador: ArmadorPdf | null = null) {
         this.b = b;
         this.renovador = renovador;
         this.conPdf = conPdf;
+        this.armador = armador;
         this.id = `api${String(n).padStart(2, '0')}`;
         this.api = new ClienteApi(
             b,
@@ -163,6 +166,7 @@ export class TrabajadorApi implements Trabajador {
      * XML se guarda sin PDF y queda en pdf-faltantes.jsonl para rellenarlo luego.
      */
     private async bajarPdf(p: Pendiente) {
+        if (this.armador && necesitaRecuadro(p.numero)) return this.bajarPdfRecuadro(p, this.armador);
         const esperas = [0, 3000, 10000, 30000];
         let status: number | null = null,
             cuerpo = '';
@@ -179,6 +183,35 @@ export class TrabajadorApi implements Trabajador {
         }
         this.b.log('aviso', 'pdf', `${p.serie}-${p.numero}: sin PDF tras ${esperas.length} intentos (HTTP ${status}); se guarda el XML solo`);
         this.b.jsonl('pdf-faltantes.jsonl', { clave: clave(p), p, status, cuerpo });
+        return null;
+    }
+
+    /**
+     * Correlativo de 8 dígitos: el PDF de /01 lo corta a 7 (10/12/2026), así que se arma el del recuadro
+     * (pdf-recuadro.mts). Lo inestable es la cabecera: 5 intentos espaciados (0, 5, 15, 30, 60 s). Nunca se
+     * cae al PDF de /01: sin PDF el comprobante queda en pdf-faltantes.jsonl y lo rellena MODO=pdf.
+     */
+    private async bajarPdfRecuadro(p: Pendiente, armador: ArmadorPdf) {
+        const esperas = [0, 5000, 15000, 30000, 60000];
+        let motivo = '';
+        for (const [i, espera] of esperas.entries()) {
+            if (espera) await new Promise((r) => setTimeout(r, espera));
+            await this.renovador.listo();
+            const r = await this.api.consultar(p);
+            if (r.clase === 'OK' && cabeceraDe(r.texto, p)) {
+                const pdf = await armador.armar(p, r.texto);
+                if (pdf) {
+                    if (i > 0) this.b.log('info', 'pdf', `${p.serie}-${p.numero}: PDF del recuadro en el intento ${i + 1}`);
+                    return pdf;
+                }
+                motivo = 'el recuadro no dio el PDF';
+                continue;
+            }
+            if (r.clase === 'SESION') await this.renovador.renovar(`HTTP ${r.status}`).catch(() => {});
+            motivo = `cabecera HTTP ${r.status} ${r.texto.slice(0, 160)}`;
+        }
+        this.b.log('aviso', 'pdf', `${p.serie}-${p.numero}: sin PDF del recuadro tras ${esperas.length} intentos (${motivo}); se guarda el XML solo`);
+        this.b.jsonl('pdf-faltantes.jsonl', { clave: clave(p), p, via: 'recuadro', motivo });
         return null;
     }
 }

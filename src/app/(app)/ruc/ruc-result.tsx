@@ -11,26 +11,30 @@ import type { RucIndex } from '../_lib/stores.ts';
 import { DocsList, docList$ } from '../_ruc/docs-list.tsx';
 import { SunatFichaCard } from '../_ruc/sunat-ficha.tsx';
 import { TaxpayerCardGap, TaxpayerCardView } from '../_ruc/taxpayer-card.tsx';
+import { Check, TriangleAlert } from 'lucide-react';
 
-const BOX = 'rounded-xl border px-3.5 py-3 text-[13.5px]';
+const BOX = 'rounded-card border px-3.5 py-3 text-ui';
 
 function SscoBox({ entry, idx }: { entry: SscoEntry | null | undefined; idx: RucIndex }) {
-    if (!idx.ready && !idx.error) return <Hueco className="h-12 w-full rounded-xl" />;
+    if (!idx.ready && !idx.error) return <Hueco className="h-12 w-full rounded-card" />;
     if (!idx.sscoLoaded) return <div className={`${BOX} border-line bg-surface-2`}>Lista SSCO: todavía no cargada en la base.</div>;
     if (!entry)
         return (
-            <div className={`${BOX} border-success-strong bg-success-soft`}>
-                ✓ No está en la lista de sujetos sin capacidad operativa (SUNAT, al {idx.sscoListDate}).
+            <div className={`${BOX} flex items-center gap-2 border-success-strong bg-success-soft`}>
+                <Check size={16} className="flex-none text-success-strong" /> No está en la lista de sujetos sin capacidad operativa (SUNAT, al{' '}
+                {idx.sscoListDate}).
             </div>
         );
     return (
         <div className={`${BOX} border-danger bg-danger-soft`}>
-            <b>⚠ Sujeto sin capacidad operativa (SSCO)</b>
-            <div className="text-[13px] leading-[1.45] text-ink-2">
+            <b className="flex items-center gap-2">
+                <TriangleAlert size={16} className="flex-none text-danger-strong" /> Sujeto sin capacidad operativa (SSCO)
+            </b>
+            <div className="text-ui leading-[1.45] text-ink-2">
                 {entry.resolution} · emitida el {dmy(entry.resolutionDate)}, firme el {dmy(entry.finalDate)} · publicada el {dmy(entry.publishedOn)}
             </div>
-            {entry.representative && <div className="text-xs text-ink-3">Representante legal: {entry.representative}</div>}
-            <div className="text-xs text-ink-3">Sus comprobantes no sustentan crédito fiscal ni gasto.</div>
+            {entry.representative && <div className="text-small text-ink-3">Representante legal: {entry.representative}</div>}
+            <div className="text-small text-ink-3">Sus comprobantes no sustentan crédito fiscal ni gasto.</div>
         </div>
     );
 }

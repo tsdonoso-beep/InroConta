@@ -6,7 +6,7 @@
 // the URL (?buscar=&compras=&orden=&pag=), for a link.
 import { useMemo } from 'react';
 import { findPrices, preparePrices, priceWords, type PriceMode, type PriceOrder } from '../../../modules/comprobantes/application/views.ts';
-import { Empty, Notice, SearchBox, SectionTitle } from '../../../shared/ui/bits.tsx';
+import { Empty, Notice, SearchBox } from '../../../shared/ui/bits.tsx';
 import { Card, Segmented } from '../../../shared/ui/card.tsx';
 import { thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
@@ -14,6 +14,7 @@ import { Pager, SortSelect, usePaged } from '../../../shared/ui/pager.tsx';
 import { productsStore } from '../_lib/stores.ts';
 import { urlState } from '../_lib/url-state.ts';
 import { ProductRow, ROW_GRID } from './product-row.tsx';
+import { ScreenTitle } from '../_components/screen-title.tsx';
 
 const STEP = 25;
 const ORDERS: { value: PriceOrder; label: string }[] = [
@@ -65,7 +66,7 @@ export function PreciosView() {
 
     return (
         <>
-            <SectionTitle title="Precios" />
+            <ScreenTitle title="Precios" />
             {error && <Notice>No se pudieron leer los productos comprados: {error} El detalle está en el log del servidor.</Notice>}
             <Card title="¿Cuánto pagamos por…?" note={note}>
                 <div className="mb-2.5 flex flex-wrap items-center gap-2.5">
@@ -73,7 +74,7 @@ export function PreciosView() {
                     <Segmented options={MODES} value={mode} onChange={setMode} />
                     <SortSelect value={order} onChange={setOrder} options={ORDERS} />
                 </div>
-                <div className={`${ROW_GRID} hidden border-b border-control pb-2 text-[11px] font-semibold tracking-[.05em] text-ink-3 uppercase md:grid`}>
+                <div className={`${ROW_GRID} hidden border-b border-control pb-2 text-caption font-medium tracking-[.06em] text-ink-2 uppercase md:grid`}>
                     <span>Producto · proveedor</span>
                     <span>Compras</span>
                     <span>Último precio</span>

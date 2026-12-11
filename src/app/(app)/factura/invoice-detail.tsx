@@ -4,14 +4,14 @@
 // supplier's card, what CONCAR says of it and its lines (asked the first time it opens). The port of abrirFactura and
 // constanciaDe (VistaEjecutivaPagina.html).
 import type { ReactNode } from 'react';
-import { splitNumber, type DetractionProof, type Doc } from '../../../modules/comprobantes/application/views.ts';
+import { type DetractionProof, type Doc } from '../../../modules/comprobantes/application/views.ts';
 import { placeOf } from '../../../modules/ruc/application/views.ts';
 import { Chip } from '../../../shared/ui/card.tsx';
 import { T } from '../../../shared/ui/bits.tsx';
 import { driveFile, driveFolder, money } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
 import { ConcarDetail } from '../_comprobantes/concar-mark.tsx';
-import { linesStore, type RucIndex } from '../_lib/stores.ts';
+import { linesKeyOf, linesStore, type RucIndex } from '../_lib/stores.ts';
 
 const Meta = ({ label, children, title }: { label: string; children: ReactNode; title?: string }) => (
     <span title={title}>
@@ -68,20 +68,19 @@ function PartyBits({ d, idx }: { d: Doc; idx: RucIndex }) {
 }
 
 export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
-    const { series, num } = splitNumber(d.number);
     // The lines are keyed by who ISSUED it (INROPRIN on a sale), not by the other party.
-    const { data: r, error } = linesStore.use(`${d.issuerRuc || d.ruc}|${series}|${num}|${d.period || '0'}`);
-    const box = 'mb-2 rounded-[10px] border border-line bg-surface-2 px-4 pt-3.5 pb-4';
+    const { data: r, error } = linesStore.use(linesKeyOf(d));
+    const box = 'mb-2 rounded-control border border-line bg-surface-2 px-4 pt-3.5 pb-4';
     if (error)
         return (
             <div className={box}>
-                <p className="text-[13px] text-ink-3">{error} El detalle está en el log del servidor.</p>
+                <p className="text-ui text-ink-3">{error} El detalle está en el log del servidor.</p>
             </div>
         );
     if (!r)
         return (
             <div className={box}>
-                <div className="flex items-center gap-2 text-[13px] text-ink-2">
+                <div className="flex items-center gap-2 text-ui text-ink-2">
                     <Hueco className="h-4 w-4 rounded-full" /> Trayendo el detalle…
                 </div>
             </div>
@@ -90,7 +89,7 @@ export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
     const lines = r.lines.filter((l) => l.description.trim() || l.amount);
     return (
         <div className={box}>
-            <div className="mb-3 flex flex-wrap items-center gap-x-[22px] gap-y-2 text-[12.5px] text-ink-2">
+            <div className="mb-3 flex flex-wrap items-center gap-x-[22px] gap-y-2 text-small text-ink-2">
                 {r.paymentForm && <Meta label="Forma de pago">{r.paymentForm}</Meta>}
                 {r.dispatchGuide && <Meta label="Guía">{r.dispatchGuide}</Meta>}
                 {r.supplierOc && <Meta label="OC que cita el proveedor">{r.supplierOc}</Meta>}
@@ -137,7 +136,7 @@ export function InvoiceDetail({ d, idx }: { d: Doc; idx: RucIndex }) {
                     </table>
                 </div>
             ) : (
-                <p className="text-[13px] text-ink-2">
+                <p className="text-ui text-ink-2">
                     {d.kind === 'U'
                         ? `Es una DUA (declaración de importación${d.duaNumber ? ` ${d.duaNumber}` : ''}), no una factura: SUNAT no trae el detalle de productos. Lo importado está en la DAM y en la carpeta de COMEX de la OC${d.oc ? ` ${d.oc}` : ''}; el nombre es el del exportador del exterior. Su monto está en soles (el SIRE lo marca en dólares, pero es el CIF más los tributos ya convertidos).`
                         : d.xml

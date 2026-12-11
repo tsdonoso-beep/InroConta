@@ -44,7 +44,7 @@ function Qty({ n }: { n: number | null }) {
 function Impact({ d }: { d: KardexDiff }) {
     const unit = d.unit ? <span className="text-ink-3"> {d.unit.toLowerCase()}</span> : null;
     return (
-        <span className="block text-right text-[12.5px] whitespace-nowrap">
+        <span className="block text-right text-small whitespace-nowrap">
             {(d.inDelta ?? 1) !== 0 && (
                 <span className="block">
                     Ingreso <Qty n={d.inDelta} />
@@ -148,7 +148,7 @@ function SmallTable({ head, rows }: { head: string[]; rows: (string | number | R
     );
 }
 
-const SUB = 'mb-2 mt-5 text-[13px] font-bold text-ink-2';
+const SUB = 'mb-2 mt-5 text-ui font-semibold text-ink-2';
 
 /**
  * `diffs`: the comparison (with «closedMonth» already as the user's last closing says). `label`:
@@ -182,19 +182,20 @@ export function KardexAnalysis({ diffs, label, withSeen }: { diffs: KardexDiff[]
     if (!diffs.length) return <Empty>No cambió nada del kardex {label}.</Empty>;
     return (
         <>
+            {/* Inside the card of the comparison: the guide's compact KPIs (no nested full cards). */}
             <KpiGrid>
-                <Kpi label="Movimientos que cambiaron" value={thousands(t.total)}>
+                <Kpi compact label="Movimientos que cambiaron" value={thousands(t.total)}>
                     <KpiNote>
                         {plural(t.new, 'nuevo', 'nuevos')} · {plural(t.changed, 'cambiado', 'cambiados')} · {plural(t.deleted, 'borrado', 'borrados')}
                     </KpiNote>
                 </Kpi>
-                <Kpi label="En meses que ya cerraste" value={thousands(t.closed)} risk={t.closed > 0}>
+                <Kpi compact label="En meses que ya cerraste" value={thousands(t.closed)} risk={t.closed > 0}>
                     <KpiNote>{t.closed ? `mueven el cierre de ${t.closedMonths} ${t.closedMonths === 1 ? 'mes' : 'meses'}` : 'ningún cierre se movió'}</KpiNote>
                 </Kpi>
-                <Kpi label="Productos afectados" value={thousands(t.products)}>
+                <Kpi compact label="Productos afectados" value={thousands(t.products)}>
                     <KpiNote>cuánto cambió cada uno, abajo</KpiNote>
                 </Kpi>
-                <Kpi label="Vales afectados" value={thousands(t.vouchers)}>
+                <Kpi compact label="Vales afectados" value={thousands(t.vouchers)}>
                     <KpiNote>el detalle, movimiento por movimiento</KpiNote>
                 </Kpi>
             </KpiGrid>

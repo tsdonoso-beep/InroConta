@@ -1,11 +1,13 @@
 'use client';
 
-// The bar of the SUNAT filters (period, compras/ventas, currency, search) and the hook that turns
+// The bar of the SUNAT filters (period, currency, search; compras/ventas is beside the title,
+// page-header.tsx) and the hook that turns
 // the tab's filter store (filter-store.ts) into Filters for the screens. A filter asks the server
 // for nothing.
 import { useMemo } from 'react';
-import { ALL_IN_PEN, currencies, type Doc, type Filters, type Origin } from '../../../modules/comprobantes/application/views.ts';
+import { ALL_IN_PEN, currencies, type Doc, type Filters } from '../../../modules/comprobantes/application/views.ts';
 import { SearchBox } from '../../../shared/ui/bits.tsx';
+import { Button } from '../../../shared/ui/button.tsx';
 import { Segmented } from '../../../shared/ui/card.tsx';
 import { symbol } from '../../../shared/ui/format.ts';
 import { PeriodPicker } from '../../../shared/ui/period-picker.tsx';
@@ -57,14 +59,6 @@ export function FilterBar({
     return (
         <div className="mb-3.5 flex flex-wrap items-center gap-2.5">
             <PeriodPicker value={filters.period} onChange={(period) => set({ period })} months={months} disabled={!ready} />
-            <Segmented<Origin>
-                options={[
-                    { value: 'compra', label: 'Compras' },
-                    { value: 'venta', label: 'Ventas' },
-                ]}
-                value={filters.origin}
-                onChange={(origin) => set({ origin })}
-            />
             <Segmented options={currencyOptions} value={filters.currency} onChange={(currency) => set({ currency })} />
             <SearchBox
                 value={filters.text}
@@ -72,14 +66,10 @@ export function FilterBar({
                 placeholder="Proveedor, RUC, F001-123, OC o centro de costo"
                 className="max-w-[340px]"
             />
-            <button
-                type="button"
-                onClick={() => set({ period: '', origin: 'compra', text: '' })}
-                className="px-1 py-1.5 text-[12.5px] font-semibold text-primary"
-            >
+            <Button variant="ghost" onClick={() => set({ period: '', text: '' })}>
                 Quitar filtros
-            </button>
-            <span className="ml-auto text-xs text-ink-2">{summary}</span>
+            </Button>
+            <span className="ml-auto text-small text-ink-2">{summary}</span>
         </div>
     );
 }

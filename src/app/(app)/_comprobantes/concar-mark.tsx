@@ -9,7 +9,7 @@ import { concarDiffers, concarRounding, type Doc } from '../../../modules/compro
 import { money } from '../../../shared/ui/format.ts';
 
 const DOT = 'size-2 flex-none rounded-full';
-const MARK = 'inline-flex items-center gap-1.5 text-[11.5px] whitespace-nowrap text-ink-2';
+const MARK = 'inline-flex items-center gap-1.5 text-caption whitespace-nowrap text-ink-2';
 
 /** «ago 2026» out of «11-080001 (ago 2026)»: the month it was registered in CONCAR. */
 const month = (concar: string) => [...concar.matchAll(/\(([^)]+)\)/g)].map((m) => m[1]).join(' / ');
@@ -40,7 +40,7 @@ export function ConcarDetail({ d }: { d: Doc }) {
     const rounding = concarRounding(d);
     const b = (v: string, warn = false) => <b className={warn ? 'text-warning-strong' : 'text-ink'}>{v}</b>;
     return (
-        <div className="mb-3 flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-[12.5px] text-ink-2">
+        <div className="mb-3 flex flex-col gap-1 rounded-lg border border-line bg-surface px-3 py-2 text-small text-ink-2">
             <span>CONCAR: asiento {b(d.concar)}</span>
             {!!diff && (
                 <span>

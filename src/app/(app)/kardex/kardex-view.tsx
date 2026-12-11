@@ -8,7 +8,7 @@
 // the months and the late registrations (late-card.tsx). Only the numbers wait for the base.
 import { useMemo, useState } from 'react';
 import { kardexKpis, postClosingByMonth, withClosing, type KardexKpis, type KardexMonth } from '../../../modules/kardex/application/views.ts';
-import { Empty, Notice, SectionTitle, T } from '../../../shared/ui/bits.tsx';
+import { Empty, Notice, T } from '../../../shared/ui/bits.tsx';
 import { Card, Chip, Kpi, KpiNote } from '../../../shared/ui/card.tsx';
 import { dayTime, thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
@@ -17,6 +17,7 @@ import { kardexStore } from '../_lib/stores.ts';
 import { monthName } from './analysis.tsx';
 import { ComparePanel, useClosedThrough } from './compare-panel.tsx';
 import { LateCard } from './late-card.tsx';
+import { ScreenTitle } from '../_components/screen-title.tsx';
 
 function KardexKpiCards({ k, lastReadAt, firstReadAt }: { k: KardexKpis | null; lastReadAt: string | null; firstReadAt: string }) {
     const since = firstReadAt ? `desde el ${dayTime(firstReadAt)}` : 'desde la primera lectura';
@@ -76,7 +77,7 @@ function MonthsTable({ months, post }: { months: KardexMonth[]; post: Map<string
                 </tbody>
             </table>
             {months.length > 12 && (
-                <button type="button" className="mt-2 text-[13px] font-semibold text-primary" onClick={() => setAll(!all)}>
+                <button type="button" className="mt-2 text-ui font-semibold text-primary" onClick={() => setAll(!all)}>
                     {all ? 'Ver menos' : `Ver los ${months.length} meses`}
                 </button>
             )}
@@ -96,7 +97,7 @@ export function KardexView() {
 
     return (
         <>
-            <SectionTitle title="Kardex" />
+            <ScreenTitle title="Kardex" />
             {error ? (
                 <Notice>No se pudo leer el kardex de la base: {error} El detalle está en el log del servidor.</Notice>
             ) : (

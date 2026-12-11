@@ -11,7 +11,7 @@ import { inCurrency, soles } from '../detracciones/labels.tsx';
 
 function FileLinks({ pdf, xml }: { pdf: string; xml: string }) {
     return (
-        <div className="flex justify-end gap-2.5 text-[12.5px] font-semibold whitespace-nowrap">
+        <div className="flex justify-end gap-2.5 text-small font-medium whitespace-nowrap">
             {pdf && (
                 <a href={driveFile(pdf)} target="_blank" rel="noopener" className={LINK}>
                     PDF ↗

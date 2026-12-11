@@ -11,12 +11,11 @@ import { FilterBar } from '../_comprobantes/filters.tsx';
 import { DetractionKpi, IgvKpi, KpiGrid, NotesKpi, UntaxedKpi } from '../_comprobantes/kpi-cards.tsx';
 import { PageHeader } from '../_comprobantes/page-header.tsx';
 import { useSunatView } from '../_comprobantes/use-sunat-view.ts';
+import { Notice, T } from '../../../shared/ui/bits.tsx';
 
 /** What the server sends behind the page: never a rejection (one would bring the screen down). */
 export type SalesTaxResult = { months: SalesTaxMonth[] } | { error: string };
 
-const TH = 'pb-2.5 pr-2.5 text-[11px] font-semibold tracking-[.05em] text-ink-3 uppercase';
-const TD = 'py-2.5 pr-2.5 align-top';
 const pen = (n: number) => money(n, 'PEN');
 const SUM_KEYS = [
     'n_ventas',
@@ -36,20 +35,20 @@ const SUM_KEYS = [
 
 function SalesTaxRow({ r, label, className = '' }: { r: Omit<SalesTaxMonth, 'periodo'>; label: string; className?: string }) {
     return (
-        <tr className={`border-b border-line ${className}`}>
-            <td className={TD}>
+        <tr className={`${T.row} ${className}`}>
+            <td className={T.td}>
                 <b>{label}</b>
             </td>
-            <td className={`${TD} text-right tabular-nums`}>
+            <td className={T.tdNum}>
                 {pen(r.base_ventas)}
-                <div className="text-[11.5px] text-ink-3">{thousands(r.n_ventas)} comprobantes</div>
+                <div className="text-caption text-ink-3">{thousands(r.n_ventas)} comprobantes</div>
             </td>
-            <td className={`${TD} text-right tabular-nums`}>{pen(r.igv_ventas)}</td>
-            <td className={`${TD} text-right tabular-nums`}>
+            <td className={T.tdNum}>{pen(r.igv_ventas)}</td>
+            <td className={T.tdNum}>
                 {r.n_notas ? (
                     <>
                         −{pen(r.igv_notas)}
-                        <div className="text-[11.5px] text-ink-3">
+                        <div className="text-caption text-ink-3">
                             {thousands(r.n_notas)} notas · base −{pen(r.base_notas)}
                         </div>
                     </>
@@ -57,16 +56,16 @@ function SalesTaxRow({ r, label, className = '' }: { r: Omit<SalesTaxMonth, 'per
                     '—'
                 )}
             </td>
-            <td className={`${TD} text-right tabular-nums`}>
+            <td className={T.tdNum}>
                 <b>{pen(r.igv_neto)}</b>
-                <div className="text-[11.5px] text-ink-3">base {pen(r.base_neta)}</div>
+                <div className="text-caption text-ink-3">base {pen(r.base_neta)}</div>
             </td>
-            <td className={`${TD} text-right tabular-nums`}>{r.no_gravado ? pen(r.no_gravado) : '—'}</td>
-            <td className={`${TD} text-right tabular-nums`}>
+            <td className={T.tdNum}>{r.no_gravado ? pen(r.no_gravado) : '—'}</td>
+            <td className={T.tdNum}>
                 {r.n_anticipos ? (
                     <>
                         {pen(r.anticipos)}
-                        <div className="text-[11.5px] text-ink-3">
+                        <div className="text-caption text-ink-3">
                             {thousands(r.n_anticipos)} facturas{r.cubiertas_por_anticipo ? ` · ${thousands(r.cubiertas_por_anticipo)} en cero` : ''}
                         </div>
                     </>
@@ -87,17 +86,17 @@ function SalesTax({ months, chosen }: { months: SalesTaxMonth[]; chosen: string[
             note="Como el PDT 621: ventas − notas de crédito = IGV del mes · de los XML emitidos, en soles"
         >
             <div className="overflow-x-auto">
-                <table className="w-full text-[13.5px]">
+                <table className={T.table}>
                     <thead>
-                        <tr className="border-b border-control text-left">
-                            <th className={TH}>Mes</th>
-                            <th className={`${TH} text-right`}>Base gravada de ventas</th>
-                            <th className={`${TH} text-right`}>IGV de ventas</th>
-                            <th className={`${TH} text-right`}>Notas de crédito (IGV)</th>
-                            <th className={`${TH} text-right`}>IGV del mes</th>
-                            <th className={`${TH} text-right`}>No gravado</th>
+                        <tr className={T.headRow}>
+                            <th className={T.th}>Mes</th>
+                            <th className={T.thNum}>Base gravada de ventas</th>
+                            <th className={T.thNum}>IGV de ventas</th>
+                            <th className={T.thNum}>Notas de crédito (IGV)</th>
+                            <th className={T.thNum}>IGV del mes</th>
+                            <th className={T.thNum}>No gravado</th>
                             <th
-                                className={`${TH} text-right`}
+                                className={T.thNum}
                                 title="Lo que se descontó por anticipos ya facturados antes: ese IGV se pagó el mes del anticipo, no se vuelve a sumar"
                             >
                                 Anticipos aplicados
@@ -112,10 +111,10 @@ function SalesTax({ months, chosen }: { months: SalesTaxMonth[]; chosen: string[
                     </tbody>
                 </table>
             </div>
-            <p className="mt-2 text-xs text-ink-3">
-                Base = IGV ÷ 18%. Una factura con anticipo trae su IGV ya neto: el anticipo pagó el suyo el mes en que se facturó (por eso «Anticipos aplicados»
-                es solo informativo y no se resta otra vez). Los comprobantes dados de baja no están en los XML: si hay alguno, es una diferencia con el PDT que
-                este cuadre no ve.
+            <p className="mt-2 text-small text-ink-3">
+                Base = IGV ÷ 18 %. Una factura con anticipo trae su IGV ya neto: el anticipo pagó el suyo el mes en que se facturó (por eso «Anticipos
+                aplicados» es solo informativo y no se resta otra vez). Los comprobantes dados de baja no están en los XML: si hay alguno, es una diferencia con
+                el PDT que este cuadre no ve.
             </p>
         </Card>
     );
@@ -123,39 +122,39 @@ function SalesTax({ months, chosen }: { months: SalesTaxMonth[]; chosen: string[
 
 function DetractionsToReview({ docs }: { docs: Doc[] }) {
     if (!docs.length)
-        return <p className="text-[13px] text-ink-3">Ninguna detracción a revisar con este filtro: todas usan el % de su código de bien o servicio.</p>;
+        return <p className="text-ui text-ink-3">Ninguna detracción a revisar con este filtro: todas usan el % de su código de bien o servicio.</p>;
     const parties = new Set(docs.map((d) => d.ruc)).size;
     return (
         <details open className={`${CARD} px-[22px] py-3.5`}>
             <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2.5">
-                <h2 className="text-[15px] font-bold">
+                <h2 className="text-heading font-semibold">
                     Detracciones a revisar ·{' '}
                     <span className="text-danger">
                         {docs.length} {docs.length === 1 ? 'comprobante' : 'comprobantes'} de {parties} {parties === 1 ? 'proveedor' : 'proveedores'} ·{' '}
                         {pen(docs.reduce((a, d) => a + d.detraction, 0))} de detracción
                     </span>
                 </h2>
-                <span className="text-xs text-ink-3">El % aplicado no es el que lleva su código de bien o servicio (anexos de la R.S. 183-2004/SUNAT)</span>
+                <span className="text-small text-ink-3">El % aplicado no es el que lleva su código de bien o servicio (anexos de la R.S. 183-2004/SUNAT)</span>
             </summary>
             <div className="mt-3.5 overflow-x-auto">
-                <table className="w-full text-[13.5px]">
+                <table className={T.table}>
                     <thead>
-                        <tr className="border-b border-control text-left">
-                            <th className={TH}>Fecha</th>
-                            <th className={TH}>Proveedor</th>
-                            <th className={TH}>Comprobante</th>
-                            <th className={TH}>Qué pasa</th>
-                            <th className={`${TH} text-right`}>Detracción</th>
+                        <tr className={T.headRow}>
+                            <th className={T.th}>Fecha</th>
+                            <th className={T.th}>Proveedor</th>
+                            <th className={T.th}>Comprobante</th>
+                            <th className={T.th}>Qué pasa</th>
+                            <th className={T.thNum}>Detracción</th>
                         </tr>
                     </thead>
                     <tbody>
                         {docs.map((d) => (
-                            <tr key={`${d.ruc}-${d.number}`} className="border-b border-line">
-                                <td className={`${TD} whitespace-nowrap`}>{d.issuedOn}</td>
-                                <td className={TD} title={d.ruc}>
+                            <tr key={`${d.ruc}-${d.number}`} className={T.row}>
+                                <td className={`${T.td} whitespace-nowrap`}>{d.issuedOn}</td>
+                                <td className={T.td} title={d.ruc}>
                                     {d.name || d.ruc}
                                 </td>
-                                <td className={`${TD} whitespace-nowrap`}>
+                                <td className={`${T.td} whitespace-nowrap`}>
                                     {d.pdf ? (
                                         <a href={driveFile(d.pdf)} target="_blank" rel="noopener">
                                             {d.number}
@@ -164,8 +163,8 @@ function DetractionsToReview({ docs }: { docs: Doc[] }) {
                                         d.number
                                     )}
                                 </td>
-                                <td className={TD}>{d.detractionIssue}</td>
-                                <td className={`${TD} text-right whitespace-nowrap tabular-nums`}>{pen(d.detraction)}</td>
+                                <td className={T.td}>{d.detractionIssue}</td>
+                                <td className={T.tdNum}>{pen(d.detraction)}</td>
                             </tr>
                         ))}
                     </tbody>
@@ -210,7 +209,7 @@ export function ImpuestosView({ salesTax }: { salesTax: Promise<SalesTaxResult> 
     const tax = useSalesTax(salesTax);
     return (
         <>
-            <PageHeader title="Impuestos" />
+            <PageHeader title="Impuestos" origin />
             <FilterBar {...v.bar} />
             <KpiGrid>
                 <IgvKpi k={k} cur={cur} />
@@ -221,9 +220,9 @@ export function ImpuestosView({ salesTax }: { salesTax: Promise<SalesTaxResult> 
             {tax === null ? (
                 <SalesTaxGap />
             ) : 'error' in tax ? (
-                <p className="mb-[18px] rounded-xl bg-warning-soft px-4 py-3 text-[13px] text-warning-strong">
+                <Notice tone="warning" cerrable={false}>
                     No se pudo leer el cuadre de ventas de la base: {tax.error} El detalle está en el log del servidor.
-                </p>
+                </Notice>
             ) : (
                 tax.months.length > 0 && <SalesTax months={tax.months} chosen={v.lit} />
             )}

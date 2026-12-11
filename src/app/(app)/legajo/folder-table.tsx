@@ -16,13 +16,13 @@ function StatusChips({ x }: { x: Folder }) {
     if (x.status === 'OK') return <Chip tone="ok">Completo</Chip>;
     if (x.status === 'VACÍA') return <Chip tone="muted">Carpeta vacía</Chip>;
     if (!x.toUpload && !x.missingNowhere) return <Chip tone="danger">Falta: {x.missing}</Chip>;
-    // Red: found nowhere. Amber ◐: exists (Almacén, COMEX or SUNAT), only needs uploading.
+    // Red: found nowhere. Amber: exists (Almacén, COMEX or SUNAT), only needs uploading.
     return (
         <span className="inline-flex flex-wrap gap-1">
             {x.missingNowhere && <Chip tone="danger">Falta: {x.missingNowhere}</Chip>}
             {x.toUpload && (
                 <Chip tone="warn" title={x.toUpload.split(' | ').join('\n')}>
-                    ◐ Por subir: {toUploadNames(x.toUpload)}
+                    Por subir: {toUploadNames(x.toUpload)}
                 </Chip>
             )}
         </span>
@@ -71,7 +71,7 @@ function FolderRow({ x, open, onToggle }: { x: Folder; open: boolean; onToggle: 
                 </div>
             </td>
             <td className={T.td} title={x.buyerSource ? `Comprador según ${x.buyerSource}` : undefined}>
-                {x.buyer || <span className="text-xs text-ink-3">por identificar</span>}
+                {x.buyer || <span className="text-small text-ink-3">por identificar</span>}
                 <div className={T.sub}>
                     {x.area}
                     {x.paymentStatus && ` · ${x.paymentStatus}`}
@@ -162,7 +162,7 @@ export function FolderTable({
                 </div>
             )}
             {hidden && (
-                <p className="mt-2.5 text-xs text-ink-3">
+                <p className="mt-2.5 text-small text-ink-3">
                     Con «{text.trim()}» hay {hidden.count} carpeta{hidden.count === 1 ? '' : 's'} más que este filtro no muestra (
                     {hidden.byKind.map(([k, n]) => `${n} ${k}`).join(', ')}: {hidden.sample.join(', ')}
                     {hidden.count > 5 ? '…' : ''}) · <TextButton onClick={() => onShowAll(hidden.otherCompany)}>Ver en «Todas»</TextButton>

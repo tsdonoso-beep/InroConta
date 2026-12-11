@@ -51,7 +51,7 @@ function Row({ x }: { x: NoOcInvoice }) {
                 <div className={T.sub}>{x.likelyArea}</div>
             </td>
             <td className={T.td}>
-                <div className="text-[11.5px] text-ink-3">
+                <div className="text-caption text-ink-3">
                     {x.reason}
                     {ocs && (
                         <>

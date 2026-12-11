@@ -5,10 +5,11 @@
 // Every outcome is a toast; taking access away offers «Deshacer» in its toast.
 import { useActionState, useState, useTransition } from 'react';
 import type { UserRow } from '../../../shared/auth/users.ts';
-import { Empty, CONTROL, T, TextButton } from '../../../shared/ui/bits.tsx';
+import { Empty, Select, T, TextButton } from '../../../shared/ui/bits.tsx';
 import { Button } from '../../../shared/ui/button.tsx';
 import { Card, Chip } from '../../../shared/ui/card.tsx';
-import { limaDateTime } from '../../../shared/ui/format.ts';
+import { Field, Input } from '../../../shared/ui/field.tsx';
+import { dayTime } from '../../../shared/ui/format.ts';
 import { toast } from '../../../shared/ui/toaster.tsx';
 import { saveUserAction, setActiveAction, type ActionState } from './actions.ts';
 
@@ -36,38 +37,42 @@ function UserForm({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => voi
     }, {});
     return (
         <Card title="Dar acceso" note="Si el correo ya está, se actualizan su nombre y su rol">
+            {/* The guide's fields (D:/ui-guia, /componentes/formularios): the label on top, the control below. */}
             <form action={action} className="flex flex-wrap items-end gap-2.5">
-                <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-xs font-semibold text-ink-2">
-                    Correo
-                    <input
-                        name="email"
-                        type="email"
-                        required
-                        placeholder="nombre@inroprin.com"
-                        value={draft.email}
-                        onChange={(e) => onDraft({ ...draft, email: e.target.value })}
-                        className={CONTROL}
-                    />
-                </label>
-                <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-semibold text-ink-2">
-                    Nombre
-                    <input
-                        name="name"
-                        placeholder="Opcional"
-                        value={draft.name}
-                        onChange={(e) => onDraft({ ...draft, name: e.target.value })}
-                        className={CONTROL}
-                    />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-semibold text-ink-2">
-                    Rol
-                    <select name="role" value={draft.role} onChange={(e) => onDraft({ ...draft, role: e.target.value as Draft['role'] })} className={CONTROL}>
-                        <option value="lector">Lector</option>
-                        <option value="admin">Admin (ve esta pantalla)</option>
-                    </select>
-                </label>
+                <div className="min-w-[240px] flex-1">
+                    <Field label="Correo">
+                        {(f) => (
+                            <Input
+                                {...f}
+                                name="email"
+                                type="email"
+                                required
+                                placeholder="nombre@inroprin.com"
+                                value={draft.email}
+                                onChange={(e) => onDraft({ ...draft, email: e.target.value })}
+                            />
+                        )}
+                    </Field>
+                </div>
+                <div className="min-w-[200px] flex-1">
+                    <Field label="Nombre" optional>
+                        {(f) => <Input {...f} name="name" value={draft.name} onChange={(e) => onDraft({ ...draft, name: e.target.value })} />}
+                    </Field>
+                </div>
+                <Field label="Rol">
+                    {(f) => (
+                        <>
+                            <Select {...f} value={draft.role} onChange={(v) => onDraft({ ...draft, role: v as Draft['role'] })}>
+                                <option value="lector">Lector</option>
+                                <option value="admin">Admin (ve esta pantalla)</option>
+                            </Select>
+                            {/* The guide's dropdown is not a <select>: the form takes the role from here. */}
+                            <input type="hidden" name="role" value={draft.role} />
+                        </>
+                    )}
+                </Field>
                 <Button type="submit" disabled={saving}>
-                    {saving ? 'Guardando…' : 'Guardar'}
+                    {saving ? 'Guardando…' : 'Guardar acceso'}
                 </Button>
             </form>
         </Card>
@@ -103,14 +108,14 @@ function UserTable({ users, me, onEdit }: { users: UserRow[]; me: string; onEdit
                                 <tr key={u.email} className={`${T.row} ${u.active ? '' : 'text-ink-3'}`}>
                                     <td className={T.td}>
                                         <b>{u.email}</b>
-                                        {u.email === me && <span className="ml-1.5 text-xs text-ink-3">(tú)</span>}
+                                        {u.email === me && <span className="ml-1.5 text-small text-ink-3">(tú)</span>}
                                         {u.name && <div className={T.sub}>{u.name}</div>}
                                     </td>
                                     <td className={T.td}>{ROLE_LABEL[u.role]}</td>
                                     <td className={T.td}>
                                         <Chip tone={u.active ? 'ok' : 'muted'}>{u.active ? 'Activo' : 'Sin acceso'}</Chip>
                                     </td>
-                                    <td className={`${T.td} whitespace-nowrap`}>{limaDateTime(u.createdAt)}</td>
+                                    <td className={`${T.td} whitespace-nowrap`}>{dayTime(u.createdAt)}</td>
                                     <td className={`${T.td} text-right whitespace-nowrap`}>
                                         <TextButton onClick={() => onEdit(u)}>Editar</TextButton>
                                         {u.email !== me && (

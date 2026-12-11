@@ -14,13 +14,15 @@ import {
     type ChangeKind,
 } from '../../../modules/legajo/application/views.ts';
 import { Card, Chip, Segmented } from '../../../shared/ui/card.tsx';
-import { Empty, FilterRow, Notice, SearchBox, SectionTitle, T } from '../../../shared/ui/bits.tsx';
+import { Empty, FilterRow, Notice, SearchBox, T } from '../../../shared/ui/bits.tsx';
 import { LINK_CLASS } from '../../../shared/ui/button.tsx';
 import { PeriodPicker } from '../../../shared/ui/period-picker.tsx';
 import { driveFolder } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
 import { changesStore } from '../_lib/stores.ts';
 import { urlState } from '../_lib/url-state.ts';
+import { ScreenTitle } from '../_components/screen-title.tsx';
+import { FilterPill } from '../../../shared/ui/filter-pill.tsx';
 
 const KINDS: { value: ChangeKind; label: string }[] = [
     { value: '', label: 'Todos' },
@@ -38,7 +40,7 @@ const AREAS: { value: ChangeArea; label: string }[] = [
 function Day({ d }: { d: ChangeDay }) {
     return (
         <>
-            <div className="mt-4 mb-1.5 text-[12.5px] font-bold text-ink-2 first:mt-0">{d.day}</div>
+            <div className="mt-4 mb-1.5 text-small font-semibold text-ink-2 first:mt-0">{d.day}</div>
             <div className="overflow-x-auto">
                 <table className={T.table}>
                     <tbody>
@@ -55,12 +57,7 @@ function Day({ d }: { d: ChangeDay }) {
                                 <td className={T.td}>{x.detail}</td>
                                 <td className={`${T.td} w-[90px] whitespace-nowrap`}>
                                     {x.folderId && (
-                                        <a
-                                            href={driveFolder(x.folderId)}
-                                            target="_blank"
-                                            rel="noopener"
-                                            className={`text-[12.5px] font-semibold ${LINK_CLASS}`}
-                                        >
+                                        <a href={driveFolder(x.folderId)} target="_blank" rel="noopener" className={`text-small font-medium ${LINK_CLASS}`}>
                                             Carpeta ↗
                                         </a>
                                     )}
@@ -98,10 +95,10 @@ export function CambiosView() {
     const days = data ? changesByDay(filterChanges(data.changes, f)) : null;
     return (
         <>
-            <SectionTitle title="Cambios del robot" />
+            <ScreenTitle title="Cambios del robot" />
             {error && <Notice>No se pudieron leer los cambios de la base: {error} El detalle está en el log del servidor.</Notice>}
             <FilterRow>
-                <Segmented options={KINDS} value={f.kind} onChange={(kind) => set({ kind })} />
+                <FilterPill options={KINDS} value={f.kind} onChange={(kind) => set({ kind })} />
                 <Segmented options={AREAS} value={f.area} onChange={(area) => set({ area })} />
                 <PeriodPicker
                     value={f.period}

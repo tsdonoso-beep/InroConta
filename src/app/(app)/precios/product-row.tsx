@@ -17,25 +17,25 @@ export function ProductRow({ p }: { p: PricedProduct }) {
                 <div className="line-clamp-2 font-semibold" title={p.description}>
                     {p.description}
                 </div>
-                <div className="truncate text-xs text-ink-3">{(p.unit ? `${p.unit} · ` : '') + (p.supplier || p.ruc)}</div>
+                <div className="truncate text-small text-ink-3">{(p.unit ? `${p.unit} · ` : '') + (p.supplier || p.ruc)}</div>
             </div>
-            <div className={`${HIDE_ON_PHONE} text-[13px] tabular-nums`}>
+            <div className={`${HIDE_ON_PHONE} text-ui tabular-nums`}>
                 {p.times} {p.times === 1 ? 'vez' : 'veces'}
-                <small className="block text-[11.5px] text-ink-3">
+                <small className="block text-caption text-ink-3">
                     {s.length} {s.length === 1 ? 'mes' : 'meses'} · {money(p.spent, p.currency, true)}
                 </small>
             </div>
-            <div className="text-[13px] tabular-nums">
+            <div className="text-ui tabular-nums">
                 {last && (
                     <>
                         <b>{money(last[1], p.currency)}</b>
-                        <small className="block text-[11.5px] text-ink-3">{monthLabel(last[0])}</small>
+                        <small className="block text-caption text-ink-3">{monthLabel(last[0])}</small>
                     </>
                 )}
                 {p.change !== null && (
-                    <div className={`text-xs font-bold ${p.change > 0.5 ? 'text-danger' : p.change < -0.5 ? 'text-success-strong' : 'text-ink-3'}`}>
+                    <div className={`text-small font-semibold ${p.change > 0.5 ? 'text-danger' : p.change < -0.5 ? 'text-success-strong' : 'text-ink-3'}`}>
                         {p.change > 0 ? '+' : ''}
-                        {p.change}% desde {monthLabel(s[0][0])}
+                        {p.change} % desde {monthLabel(s[0][0])}
                     </div>
                 )}
             </div>
@@ -44,7 +44,7 @@ export function ProductRow({ p }: { p: PricedProduct }) {
             </div>
             <div>
                 {p.pdf && (
-                    <a className="text-[12.5px] font-semibold whitespace-nowrap no-underline" href={driveFile(p.pdf)} target="_blank" rel="noopener">
+                    <a className="text-small font-medium whitespace-nowrap no-underline hover:underline" href={driveFile(p.pdf)} target="_blank" rel="noopener">
                         Ver PDF ↗
                     </a>
                 )}

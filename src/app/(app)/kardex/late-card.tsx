@@ -24,7 +24,7 @@ export function LateCard() {
             title="Registro tardío"
             note={late ? `${thousands(late.late)} de ${thousands(late.total)} filas se registraron en un mes posterior al de su operación` : undefined}
         >
-            <p className="mb-3 max-w-3xl text-[13px] text-ink-2">
+            <p className="mb-3 max-w-3xl text-ui text-ink-2">
                 Movimientos que Almacén registró uno o más meses después de la fecha de operación. Cada uno mueve un mes que pudo estar cerrado.
             </p>
             {error ? (
@@ -63,7 +63,7 @@ export function LateCard() {
                             </tbody>
                         </table>
                         {months.length > 12 && (
-                            <button type="button" className="mt-2 text-[13px] font-semibold text-primary" onClick={() => setAll(!all)}>
+                            <button type="button" className="mt-2 text-ui font-semibold text-primary" onClick={() => setAll(!all)}>
                                 {all ? 'Ver menos' : `Ver los ${months.length} meses`}
                             </button>
                         )}

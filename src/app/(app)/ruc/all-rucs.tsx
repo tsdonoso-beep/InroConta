@@ -71,7 +71,7 @@ function Badges({ ruc, idx }: { ruc: string; idx: RucIndex }) {
         <span className="mt-1 flex flex-wrap items-center gap-1.5">
             {ssco && <Chip tone="danger">SSCO</Chip>}
             {odd && (
-                <span className="flex items-center gap-1 text-xs font-semibold text-danger-strong">
+                <span className="flex items-center gap-1 text-small font-semibold text-danger-strong">
                     <span aria-hidden className="size-2 rounded-full bg-danger" />
                     {[card.state !== 'ACTIVO' && card.state, card.condition !== 'HABIDO' && card.condition].filter(Boolean).join(' · ')}
                 </span>
@@ -92,12 +92,12 @@ function PartyRow({ p, idx }: { p: Party; idx: RucIndex }) {
         <button type="button" onClick={() => openRuc(p.ruc)} className={ROW}>
             <span className="min-w-0">
                 <b>{p.name || p.ruc}</b>
-                <span className="block text-xs text-ink-3">
+                <span className="block text-small text-ink-3">
                     RUC {p.ruc} · {role}
                 </span>
                 <Badges ruc={p.ruc} idx={idx} />
             </span>
-            <span className="shrink-0 text-right text-xs text-ink-3 tabular-nums">
+            <span className="shrink-0 text-right text-small text-ink-3 tabular-nums">
                 {p.lastOn && <span className="block">Último: {p.lastOn}</span>}
                 {p.firstOn && p.docs > 1 && <span className="block">Primero: {p.firstOn}</span>}
                 {thousands(p.docs)} {p.docs === 1 ? 'comprobante' : 'comprobantes'}
@@ -126,7 +126,7 @@ function SscoMatches({ q, withUs, idx }: { q: string; withUs: (ruc: string) => b
                     <button key={s.ruc} type="button" onClick={() => openRuc(s.ruc)} className={ROW}>
                         <span className="min-w-0">
                             <b>{s.name || s.ruc}</b>
-                            <span className="block text-xs text-ink-3">RUC {s.ruc}</span>
+                            <span className="block text-small text-ink-3">RUC {s.ruc}</span>
                         </span>
                         <Chip tone="danger">SSCO</Chip>
                     </button>

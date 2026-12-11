@@ -21,7 +21,8 @@ import {
     type KardexRead,
     type KardexRow,
 } from '../../../modules/kardex/application/views.ts';
-import { Notice, T } from '../../../shared/ui/bits.tsx';
+import { CONTROL, Notice, Select, T } from '../../../shared/ui/bits.tsx';
+import { Button } from '../../../shared/ui/button.tsx';
 import { Card, Segmented } from '../../../shared/ui/card.tsx';
 import { dayTime, thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
@@ -39,9 +40,6 @@ const MODES: { value: Mode; label: string }[] = [
 ];
 
 const view$ = urlState({ mode: 'fecha' as Mode, since: '' }, { mode: 'comparar', since: 'desde' }, { mode: MODES.map((m) => m.value) });
-
-const CHIP =
-    'rounded-lg border border-line bg-surface-2 px-2.5 py-[5px] text-[12.5px] text-ink-2 hover:border-primary hover:text-primary-strong disabled:opacity-50';
 
 /** The robot's kardex now, decoded once per tab (~22 000 rows). */
 function useBaseRows() {
@@ -62,20 +60,20 @@ function SinceDate({ data, closedThrough }: { data: KardexRead; closedThrough: s
     return (
         <>
             <div className="mb-3 flex flex-wrap items-center gap-2">
-                <label className="flex items-center gap-2 text-[13px] text-ink-2">
+                <label className="flex items-center gap-2 text-ui text-ink-2">
                     Mi última descarga fue el
                     <input
                         type="datetime-local"
                         value={value}
                         max={limaLocal(new Date())}
                         onChange={(e) => view$.set({ since: e.target.value })}
-                        className="rounded-[9px] border border-control bg-surface px-2.5 py-1.5 text-[13px]"
+                        className={CONTROL}
                     />
                 </label>
                 {options.map((o) => (
-                    <button key={o.label} type="button" className={CHIP} onClick={() => view$.set({ since: o.value })}>
+                    <Button key={o.label} variant="secondary" onClick={() => view$.set({ since: o.value })}>
                         {o.label}
-                    </button>
+                    </Button>
                 ))}
             </div>
             {beforeHistory && (
@@ -166,7 +164,7 @@ function WithExcel({ data, closedThrough }: { data: KardexRead; closedThrough: s
                     setOver(false);
                     void take(e.dataTransfer.files?.[0]);
                 }}
-                className={`mb-3 flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed px-4 py-6 text-center text-[13px] ${over ? 'border-primary bg-primary-soft' : 'border-control bg-surface-2'}`}
+                className={`mb-3 flex cursor-pointer flex-col items-center gap-1 rounded-card border-2 border-dashed px-4 py-6 text-center text-ui ${over ? 'border-primary bg-primary-soft' : 'border-control bg-surface-2'}`}
             >
                 <input type="file" accept=".xlsx,.xlsm" className="sr-only" onChange={(e) => void take(e.target.files?.[0])} />
                 <b>
@@ -228,7 +226,7 @@ function WithExcel({ data, closedThrough }: { data: KardexRead; closedThrough: s
             )}
             {up && !base && !baseError && <Hueco className="h-40 w-full" />}
             {comparison && up && (
-                <p className="mb-3 text-[12.5px] text-ink-2">
+                <p className="mb-3 text-small text-ink-2">
                     <b>Nuevo</b>: está hoy en el kardex y no en tu Excel · <b>Borrado</b>: estaba en tu Excel y ya no está · <b>Cambió</b>: está en los dos pero
                     con otro dato (cantidad, fecha, operación…).
                 </p>
@@ -274,19 +272,15 @@ export function ComparePanel({ data }: { data: KardexRead | null }) {
         >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <Segmented options={MODES} value={mode} onChange={(m) => view$.set({ mode: m })} />
-                <label className="flex items-center gap-2 text-[13px] text-ink-2" title="Lo que cambie en este mes o antes cuenta como «mes cerrado»">
+                <label className="flex items-center gap-2 text-ui text-ink-2" title="Lo que cambie en este mes o antes cuenta como «mes cerrado»">
                     Mi último cierre es
-                    <select
-                        value={closedThrough}
-                        onChange={(e) => remember('closedThrough', e.target.value)}
-                        className="rounded-[9px] border border-control bg-surface px-2.5 py-1.5 text-[13px]"
-                    >
+                    <Select label="Mi último cierre" value={closedThrough} onChange={(v) => remember('closedThrough', v)}>
                         {[...new Set(months)].map((m) => (
                             <option key={m} value={m}>
                                 {monthName(m)}
                             </option>
                         ))}
-                    </select>
+                    </Select>
                 </label>
             </div>
             {!data ? (

@@ -13,6 +13,7 @@ import { FilterBar } from '../_comprobantes/filters.tsx';
 import { PageHeader } from '../_comprobantes/page-header.tsx';
 import { useSunatView } from '../_comprobantes/use-sunat-view.ts';
 import { RowsGap } from './rows-gap.tsx';
+import { Check } from 'lucide-react';
 
 function TopSuppliers({ docs, cur }: { docs: Doc[]; cur: string }) {
     const ruc = useRucIndex();
@@ -29,16 +30,15 @@ function TopSuppliers({ docs, cur }: { docs: Doc[]; cur: string }) {
                     <>
                         {r.name}
                         {good && (
-                            <span className="font-bold text-success-strong" title="Buen contribuyente">
-                                {' '}
-                                ✓
+                            <span className="ml-1 inline-flex align-[-2px] text-success-strong" title="Buen contribuyente">
+                                <Check size={14} aria-label="Buen contribuyente" />
                             </span>
                         )}
                     </>
                 }
                 figures={
                     <>
-                        <b>{money(r.total, cur, true)}</b> · {pct(r.total, total)}%
+                        <b>{money(r.total, cur, true)}</b> · {pct(r.total, total)} %
                     </>
                 }
                 pct={Math.max(3, (100 * r.total) / max)}
@@ -54,7 +54,7 @@ export function ProveedoresView() {
     const heat = ready ? heatMap(v.all, months) : null;
     return (
         <>
-            <PageHeader title="Proveedores" />
+            <PageHeader title="Proveedores" origin />
             <FilterBar {...v.bar} />
             <div className="grid gap-3.5 lg:grid-cols-[1.55fr_1fr]">
                 <Card title="Proveedores mes a mes" note="Los 12 de más monto · más intenso = más monto">

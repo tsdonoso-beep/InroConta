@@ -61,7 +61,7 @@ function ProofRow({ p }: { p: Proof }) {
                 </div>
             </td>
             <td className={T.td}>
-                <div className="text-[11.5px] text-ink-3" title={goodsLabel(p.goodsCode)}>
+                <div className="text-caption text-ink-3" title={goodsLabel(p.goodsCode)}>
                     {goodsLabel(p.goodsCode)}
                 </div>
             </td>
@@ -81,11 +81,11 @@ function ProofRow({ p }: { p: Proof }) {
                         )}
                     </>
                 ) : (
-                    <span className="text-xs text-ink-3">no declara</span>
+                    <span className="text-small text-ink-3">no declara</span>
                 )}
             </td>
             <td className={T.td}>
-                <div className="flex justify-end gap-2.5 text-[12.5px] font-semibold whitespace-nowrap">
+                <div className="flex justify-end gap-2.5 text-small font-medium whitespace-nowrap">
                     {p.proofPdf && (
                         <a href={driveFile(p.proofPdf)} target="_blank" rel="noopener">
                             PDF ↗
@@ -189,7 +189,7 @@ export function MissingTable({ paged, direction }: { paged: Paged<MissingProof>;
                                     <AgeChip months={m.monthsSinceIssue} />
                                 </td>
                                 <td className={T.td}>
-                                    <span className="text-xs text-ink-3">{m.source}</span>
+                                    <span className="text-small text-ink-3">{m.source}</span>
                                 </td>
                             </tr>
                         ))}

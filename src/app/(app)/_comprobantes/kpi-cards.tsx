@@ -4,30 +4,26 @@ import Link from 'next/link';
 import type { Kpis } from '../../../modules/comprobantes/application/views.ts';
 import { Kpi, KpiNote } from '../../../shared/ui/card.tsx';
 import { money, monthLabel, pct, thousands } from '../../../shared/ui/format.ts';
-import { Sparkline } from './charts.tsx';
 
 type K = { k: Kpis | null; cur: string };
 
-export function TotalKpi({ k, buying, cur, months, lit }: K & { buying: boolean; months: string[]; lit: string[] }) {
+export function TotalKpi({ k, buying, cur }: K & { buying: boolean }) {
     return (
         <Kpi label={buying ? 'Compras' : 'Ventas'} value={k && money(k.net, cur)}>
             {k && (
-                <>
-                    <KpiNote>
-                        {thousands(k.count)} comprobantes
-                        {k.change && (
-                            <>
-                                {' · '}
-                                <b className={k.change.pct > 0 ? 'text-danger' : k.change.pct < 0 ? 'text-success-strong' : 'text-ink-3'}>
-                                    {k.change.pct > 0 ? '+' : ''}
-                                    {k.change.pct}%
-                                </b>{' '}
-                                vs {k.change.previous}
-                            </>
-                        )}
-                    </KpiNote>
-                    <Sparkline values={k.perMonth} months={months} lit={lit} fill={buying ? 'fill-teal' : 'fill-primary'} />
-                </>
+                <KpiNote>
+                    {thousands(k.count)} comprobantes
+                    {k.change && (
+                        <>
+                            {' · '}
+                            <b className={k.change.pct > 0 ? 'text-danger' : k.change.pct < 0 ? 'text-success-strong' : 'text-ink-3'}>
+                                {k.change.pct > 0 ? '+' : ''}
+                                {k.change.pct} %
+                            </b>{' '}
+                            frente a {k.change.previous}
+                        </>
+                    )}
+                </KpiNote>
             )}
         </Kpi>
     );
@@ -46,7 +42,7 @@ export const NotesKpi = ({ k, cur }: K) => (
     </Kpi>
 );
 
-/** IGV and taxable base, to check: base × 18% should give the IGV. */
+/** IGV and taxable base, to check: base × 18 % should give the IGV. */
 export function IgvKpi({ k, cur }: K) {
     // A book without the breakdown has no IGV card: drawn only while it is not known yet.
     if (k && !k.igv) return null;
@@ -56,8 +52,8 @@ export function IgvKpi({ k, cur }: K) {
             {igv && (
                 <>
                     <KpiNote>
-                        Base gravada {money(igv.base, cur, true)} · IGV ÷ base = <b>{igv.rate}%</b>
-                        {igv.rate > 0 && igv.rate < 17.9 && <span className="text-ink-3"> (hay compras al 10%: restaurantes y hoteles MYPE)</span>}
+                        Base gravada {money(igv.base, cur, true)} · IGV ÷ base = <b>{igv.rate} %</b>
+                        {igv.rate > 0 && igv.rate < 17.9 && <span className="text-ink-3"> (hay compras al 10 %: restaurantes y hoteles MYPE)</span>}
                     </KpiNote>
                     {igv.withoutBreakdown > 0 && <KpiNote>{igv.withoutBreakdown} comprobantes sin desglose</KpiNote>}
                 </>
@@ -71,7 +67,7 @@ export function UntaxedKpi({ k, cur }: K) {
     const igv = k?.igv ?? null;
     return (
         <Kpi label="No gravado" value={igv && money(igv.untaxed, cur)}>
-            {igv && <KpiNote>inafecto, exonerado y otros tributos · {pct(igv.untaxed, Math.abs(igv.base + igv.igv + igv.untaxed))}% del total</KpiNote>}
+            {igv && <KpiNote>inafecto, exonerado y otros tributos · {pct(igv.untaxed, Math.abs(igv.base + igv.igv + igv.untaxed))} % del total</KpiNote>}
         </Kpi>
     );
 }
@@ -108,7 +104,7 @@ export function ConcarKpi({ k, cur }: K) {
     // An entry that does not match SUNAT and is still there after a month was forgotten: same red dot.
     const lateDiffer = !!c?.oldestDiffer && c.oldestDiffer < lateBefore();
     return (
-        <Kpi label="Registrado en CONCAR" value={c && `${pct(c.registered, c.registered + c.missing)}%`} risk={late || lateDiffer}>
+        <Kpi label="Registrado en CONCAR" value={c && String(pct(c.registered, c.registered + c.missing))} unit="%" risk={late || lateDiffer}>
             {c && (
                 <>
                     <KpiNote>
@@ -138,6 +134,11 @@ export function ConcarKpi({ k, cur }: K) {
     );
 }
 
-export const KpiGrid = ({ children }: { children: React.ReactNode }) => (
-    <div className="mb-3.5 grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-3.5">{children}</div>
-);
+// Even rows, as the guide's dashboard pattern (D:/ui-guia, /patrones/tablero): two or four in one
+// row, three, five or six in rows of three, seven or more in rows of four, so no card is left
+// alone on a row and every figure has room (Montserrat is wide). Counted on the cards actually
+// drawn (:has), since a KPI component may draw nothing.
+const KPI_GRID =
+    'mb-3.5 grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 lg:[&:has(>:nth-child(2):last-child)]:grid-cols-2 lg:[&:has(>:nth-child(4):last-child)]:grid-cols-4 lg:[&:has(>:nth-child(7))]:grid-cols-4 lg:[&:has(>:only-child)]:grid-cols-1';
+
+export const KpiGrid = ({ children }: { children: React.ReactNode }) => <div className={KPI_GRID}>{children}</div>;

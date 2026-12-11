@@ -25,7 +25,7 @@ export interface Period {
     months: string[] | null;
 }
 
-const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'set', 'oct', 'nov', 'dic'];
+const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 /** Months per part of the year. */
 export const SPAN: Record<'bimester' | 'quarter' | 'semester', number> = { bimester: 2, quarter: 3, semester: 6 };
 const LETTER: Record<PeriodKind, string> = { day: 'd', month: 'm', bimester: 'b', quarter: 't', semester: 's', year: 'a', range: 'r' };
@@ -72,9 +72,9 @@ export const rangeCode = (from: string, to: string) => (isDate(from) && isDate(t
 const ORDINAL = ['1.er', '2.º', '3.er', '4.º', '5.º', '6.º'];
 const NAME: Record<'bimester' | 'quarter' | 'semester', string> = { bimester: 'bimestre', quarter: 'trimestre', semester: 'semestre' };
 const dmy = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const monthName = (ym: string) => `${MONTHS[+ym.slice(4) - 1]} ${ym.slice(2, 4)}`;
+const monthName = (ym: string) => `${MONTHS[+ym.slice(4) - 1]} ${ym.slice(0, 4)}`;
 
-/** «set 26», «3.er trimestre 2026 (jul–set)», «12/09/2026», «01/09/2026 – 30/09/2026»; '' = «todo». */
+/** «Septiembre 2026», «3.er trimestre 2026 (Julio–Septiembre)», «12/09/2026», «01/09/2026 – 30/09/2026»; '' = «todo». */
 export function periodLabel(p: Period | null): string {
     if (!p) return '';
     if (p.kind === 'day') return dmy(p.from);

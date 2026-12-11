@@ -9,27 +9,25 @@ import { CARD } from '../../../shared/ui/card.tsx';
 import { dayTime, dmy, money } from '../../../shared/ui/format.ts';
 import { Datum, DetailList, LINK } from './detail-bits.tsx';
 
-const Note = ({ children }: { children: ReactNode }) => <span className="text-xs text-ink-3">{children}</span>;
+const Note = ({ children }: { children: ReactNode }) => <span className="text-small text-ink-3">{children}</span>;
 
 function Box({ title, children }: { title: string; children: ReactNode }) {
     return (
         <div className={`min-w-0 ${CARD} px-3 py-2.5`}>
-            <h4 className="mb-2 text-[11.5px] font-bold tracking-[.06em] text-ink-2 uppercase">{title}</h4>
+            <h4 className="mb-2 text-caption font-medium tracking-[.06em] text-ink-2 uppercase">{title}</h4>
             {children}
         </div>
     );
 }
 
 const Info = ({ children }: { children: ReactNode }) => (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(115px,1fr))] gap-x-3 gap-y-2 text-[13px]">{children}</div>
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(115px,1fr))] gap-x-3 gap-y-2 text-ui">{children}</div>
 );
 
 function Slip({ v }: { v: WarehouseSlip }) {
     const doc = (v.tipo_documento ? `${v.tipo_documento.toLowerCase().replace('guia remision', 'guía')} ` : '') + (v.numero_documento ?? '');
     return (
-        <div
-            className={`border-t border-dashed border-line py-1.5 text-[12.5px] first:border-t-0 ${v.movimiento === 'ANULADO' ? 'text-ink-3 line-through' : ''}`}
-        >
+        <div className={`border-t border-dashed border-line py-1.5 text-small first:border-t-0 ${v.movimiento === 'ANULADO' ? 'text-ink-3 line-through' : ''}`}>
             <b>Vale {v.vale}</b> · {dmy(v.fecha)}
             {v.movimiento !== 'INGRESO' && ` · ${v.movimiento}`}
             {doc.trim() && ` · ${doc}`}
@@ -37,7 +35,7 @@ function Slip({ v }: { v: WarehouseSlip }) {
                 ? ` · ${v.items} ${v.items === 1 ? 'producto' : 'productos'}${v.cantidad ? `, ${Number(v.cantidad).toLocaleString('es-PE')} und.` : ''}`
                 : ''}
             {v.recepcionado && (
-                <div className="text-xs text-ink-3">
+                <div className="text-small text-ink-3">
                     recibió {v.recepcionado}
                     {v.registrado && v.registrado !== v.fecha ? ` · registrado el ${dmy(v.registrado)}` : ''}
                 </div>
@@ -170,7 +168,7 @@ export function FolderSources({ sources: fu, isImport, isService }: { sources: F
                     ))}
                 </DetailList>
             )}
-            {fu.copia && <div className="mt-1.5 text-xs text-ink-3">Compras, COMEX y Almacén: leído por el robot el {dayTime(fu.copia)}</div>}
+            {fu.copia && <div className="mt-1.5 text-small text-ink-3">Compras, COMEX y Almacén: leído por el robot el {dayTime(fu.copia)}</div>}
         </>
     );
 }

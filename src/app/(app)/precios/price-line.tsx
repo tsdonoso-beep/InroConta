@@ -3,7 +3,7 @@
 const COLOR = { up: 'stroke-danger fill-danger', down: 'stroke-success fill-success', same: 'stroke-ink-3 fill-ink-3' };
 
 export function PriceLine({ prices, width = 120, height = 34 }: { prices: [string, number][]; width?: number; height?: number }) {
-    if (prices.length < 2) return <span className="text-xs text-ink-3">una sola compra</span>;
+    if (prices.length < 2) return <span className="text-small text-ink-3">una sola compra</span>;
     const v = prices.map((p) => p[1]);
     const min = Math.min(...v),
         range = Math.max(...v) - min || 1;

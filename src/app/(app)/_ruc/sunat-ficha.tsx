@@ -37,11 +37,11 @@ function Fields({ f }: { f: SunatFicha }) {
     return (
         <>
             {f.aviso && (
-                <div className="mb-2.5 rounded-[10px] border border-danger bg-danger-soft px-3 py-2">
+                <div className="mb-2.5 rounded-control border border-danger bg-danger-soft px-3 py-2">
                     <b>IMPORTANTE:</b> {f.aviso}
                 </div>
             )}
-            <dl className="m-0 grid grid-cols-[minmax(150px,max-content)_1fr] gap-x-3.5 gap-y-1.5 text-[13.5px] max-sm:grid-cols-1">
+            <dl className="m-0 grid grid-cols-[minmax(150px,max-content)_1fr] gap-x-3.5 gap-y-1.5 text-ui max-sm:grid-cols-1">
                 <Row label="Estado">{f.estado || f.fecha_baja ? `${f.estado ?? ''}${f.fecha_baja ? ` (baja el ${date(f.fecha_baja)})` : ''}` : ''}</Row>
                 <Row label="Condición">{f.condicion}</Row>
                 <Row label="Tipo de contribuyente">{f.tipo_contribuyente}</Row>
@@ -71,7 +71,7 @@ export function SunatFichaCard({ ruc }: { ruc: string }) {
     return (
         <Card title="Ficha SUNAT" note={f ? `Consulta RUC al ${date(f.ficha_consultada_en)}` : undefined}>
             {error ? (
-                <p className="text-xs text-ink-3">No se pudo traer la ficha: {error} El detalle está en el log del servidor.</p>
+                <p className="text-small text-ink-3">No se pudo traer la ficha: {error} El detalle está en el log del servidor.</p>
             ) : !data ? (
                 <div className="flex flex-col gap-2">
                     {[0, 1, 2, 3, 4].map((i) => (
@@ -79,7 +79,7 @@ export function SunatFichaCard({ ruc }: { ruc: string }) {
                     ))}
                 </div>
             ) : !f ? (
-                <p className="text-xs text-ink-3">El robot del padrón todavía no consultó este RUC en SUNAT.</p>
+                <p className="text-small text-ink-3">El robot del padrón todavía no consultó este RUC en SUNAT.</p>
             ) : (
                 <Fields f={f} />
             )}

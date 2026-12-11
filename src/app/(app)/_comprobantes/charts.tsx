@@ -1,129 +1,90 @@
-// The charts of Resumen: sparkline, bars by month, donut by type and the supplier × month heat
-// map. Ports of chispa(), pintarMeses(), pintarDona() and pintarCalor() of the Apps Script view.
-import type { DocKind, HeatRow, KindSlice, MonthBar } from '../../../modules/comprobantes/application/views.ts';
-import { money, monthLabel, thousands } from '../../../shared/ui/format.ts';
-import { Hueco } from '../../../shared/ui/hueco.tsx';
+'use client';
 
-export const KIND: Record<DocKind, { label: string; fill: string; stroke: string; bg: string }> = {
-    F: { label: 'Facturas', fill: 'fill-teal', stroke: 'stroke-teal', bg: 'bg-teal' },
-    B: { label: 'Boletas', fill: 'fill-primary', stroke: 'stroke-primary', bg: 'bg-primary' },
-    C: { label: 'Notas de crédito', fill: 'fill-danger', stroke: 'stroke-danger', bg: 'bg-danger' },
-    D: { label: 'Notas de débito', fill: 'fill-warning', stroke: 'stroke-warning', bg: 'bg-warning' },
-    U: { label: 'DUA (importación)', fill: 'fill-ink-2', stroke: 'stroke-ink-2', bg: 'bg-ink-2' },
-    O: { label: 'Otros', fill: 'fill-ink-3', stroke: 'stroke-ink-3', bg: 'bg-ink-3' },
+// The charts of Resumen: bars by month (ECharts, as the guide asks for series in time), the rows
+// by type (BarRow: the guide allows no pie of more than 3 slices) and the supplier × month heat map.
+import type { DocKind, HeatRow, KindSlice, MonthBar } from '../../../modules/comprobantes/application/views.ts';
+import { useCallback, useMemo } from 'react';
+import { BarRow, Empty } from '../../../shared/ui/bits.tsx';
+import { money, monthLabel, pct, thousands } from '../../../shared/ui/format.ts';
+import { Hueco } from '../../../shared/ui/hueco.tsx';
+import { MonthChart } from '../_components/month-chart.tsx';
+
+export const KIND: Record<DocKind, { label: string }> = {
+    F: { label: 'Facturas' },
+    B: { label: 'Boletas' },
+    C: { label: 'Notas de crédito' },
+    D: { label: 'Notas de débito' },
+    U: { label: 'DUA (importación)' },
+    O: { label: 'Otros' },
 };
 
-/** `lit`: the months of the chosen period ([] = all of them). */
-export function Sparkline({ values, months, lit, fill }: { values: number[]; months: string[]; lit: string[]; fill: string }) {
-    if (!values.length) return null;
-    const w = 220,
-        h = 34,
-        max = Math.max(...values.map(Math.abs), 1),
-        bw = w / values.length;
+/** Bars by month of the documents (MonthChart, ECharts); a click on a month filters it. */
+export function MonthBars({
+    bars,
+    lit,
+    currency,
+    buying,
+    onPick,
+}: {
+    bars: MonthBar[];
+    lit: string[];
+    currency: string;
+    buying: boolean;
+    onPick: (m: string) => void;
+}) {
+    const series = useMemo(
+        () => [{ name: buying ? 'Compras' : 'Ventas', color: buying ? 'var(--color-teal)' : 'var(--color-primary)', values: bars.map((b) => b.total) }],
+        [bars, buying],
+    );
+    const short = useCallback((n: number) => money(n, currency, true), [currency]);
+    const tooltip = useCallback(
+        (i: number) => `${monthLabel(bars[i].month)}: ${money(bars[i].total, currency)} · ${thousands(bars[i].count)} comprobantes`,
+        [bars, currency],
+    );
     return (
-        <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="mt-2.5 block h-auto max-w-full">
-            {values.map((v, i) => {
-                const bh = Math.max(2, (Math.abs(v) / max) * h);
-                return (
-                    <rect
-                        key={i}
-                        x={i * bw + 1.5}
-                        y={h - bh}
-                        width={Math.max(2, bw - 3)}
-                        height={bh}
-                        rx={2}
-                        className={fill}
-                        opacity={!lit.length || lit.includes(months[i]) ? 1 : 0.35}
-                    />
-                );
-            })}
-        </svg>
+        <MonthChart
+            months={bars.map((b) => b.month)}
+            series={series}
+            lit={lit}
+            short={short}
+            tooltip={tooltip}
+            onPick={onPick}
+            label={`${buying ? 'Compras' : 'Ventas'} por mes`}
+        />
     );
 }
 
-/** A click on a bar chooses that month, or lets it go when it was the only one chosen. */
-export function MonthBars({ bars, lit, currency, onPick }: { bars: MonthBar[]; lit: string[]; currency: string; onPick: (m: string) => void }) {
-    const max = Math.max(...bars.map((b) => Math.abs(b.total)), 1);
-    return (
-        <div className="flex h-[210px] items-end gap-2.5 overflow-x-auto pt-1.5">
-            {bars.map((b) => (
-                <button
-                    key={b.month}
-                    type="button"
-                    onClick={() => onPick(lit.length === 1 && lit[0] === b.month ? '' : b.month)}
-                    title={`${monthLabel(b.month)}: ${money(b.total, currency)} · ${b.count} comprobantes`}
-                    className={`group flex h-full flex-[1_0_46px] flex-col items-center justify-end gap-1.5 ${lit.length && !lit.includes(b.month) ? 'opacity-30' : ''}`}
-                >
-                    <span className="text-[11.5px] font-bold whitespace-nowrap text-ink-2">{money(b.total, currency, true)}</span>
-                    <span
-                        className={`block w-[70%] max-w-[46px] rounded-t-[7px] rounded-b-[3px] group-hover:opacity-80 ${b.total < 0 ? 'bg-danger' : 'bg-primary'}`}
-                        style={{ height: Math.max(2, (Math.abs(b.total) / max) * 150) }}
-                    />
-                    <span className={`text-xs whitespace-nowrap ${lit.includes(b.month) ? 'font-bold text-ink' : 'text-ink-2'}`}>{monthLabel(b.month)}</span>
-                </button>
-            ))}
-        </div>
-    );
-}
-
-export function Donut({ slices, count, currency }: { slices: KindSlice[]; count: number; currency: string }) {
+/** The documents by type, one row with its bar each (the guide: no pie of more than 3 slices), largest first. */
+export function KindBars({ slices, currency }: { slices: KindSlice[]; currency: string }) {
     const total = slices.reduce((a, s) => a + s.total, 0);
-    if (!total) return <p className="text-[13px] text-ink-3">Sin comprobantes con este filtro.</p>;
-    const r = 54,
-        c = 2 * Math.PI * r;
-    let acc = 0;
-    return (
-        <div className="flex flex-wrap items-center gap-[22px]">
-            <svg width="140" height="140" viewBox="0 0 140 140">
-                {slices.map((s) => {
-                    const len = (c * s.total) / total;
-                    const arc = (
-                        <circle
-                            key={s.kind}
-                            cx="70"
-                            cy="70"
-                            r={r}
-                            fill="none"
-                            strokeWidth="22"
-                            className={KIND[s.kind].stroke}
-                            strokeDasharray={`${len} ${c - len}`}
-                            strokeDashoffset={-acc}
-                            transform="rotate(-90 70 70)"
-                        />
-                    );
-                    acc += len;
-                    return arc;
-                })}
-                <text x="70" y="66" textAnchor="middle" fontSize="20" fontWeight="800" className="fill-ink">
-                    {thousands(count)}
-                </text>
-                <text x="70" y="84" textAnchor="middle" fontSize="11" className="fill-ink-3">
-                    comprobantes
-                </text>
-            </svg>
-            <div className="flex min-w-[180px] flex-1 flex-col gap-2.5">
-                {slices.map((s) => (
-                    <div key={s.kind} className="flex justify-between gap-2.5 text-[13px]">
-                        <span>
-                            <i className={`mr-2 inline-block size-2.5 rounded-[3px] align-[-1px] ${KIND[s.kind].bg}`} />
-                            {KIND[s.kind].label} <span className="text-xs text-ink-3">({s.count})</span>
-                        </span>
-                        <b className="whitespace-nowrap tabular-nums">{money(s.total, currency, true)}</b>
-                    </div>
-                ))}
-            </div>
-        </div>
-    );
+    if (!total) return <Empty>Sin comprobantes con este filtro.</Empty>;
+    const sorted = [...slices].sort((a, b) => b.total - a.total);
+    const max = sorted[0].total || 1;
+    return sorted.map((s, i) => (
+        <BarRow
+            key={s.kind}
+            label={KIND[s.kind].label}
+            figures={
+                <>
+                    <b>{money(s.total, currency, true)}</b> · {pct(s.total, total)} %
+                </>
+            }
+            note={`${thousands(s.count)} comprobantes`}
+            pct={(100 * s.total) / max}
+            color={i === 0 ? 'primary' : 'teal'}
+        />
+    ));
 }
 
 export function HeatMap({ months, rows, lit, currency }: { months: string[]; rows: HeatRow[]; lit: string[]; currency: string }) {
-    if (!rows.length) return <p className="text-[13px] text-ink-3">Sin datos.</p>;
+    if (!rows.length) return <p className="text-ui text-ink-3">Sin datos.</p>;
     const max = Math.max(1, ...rows.flatMap((r) => months.map((m) => r.byMonth[m] ?? 0)));
     return (
         <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-[3px] text-[12.5px]">
+            <table className="w-full border-separate border-spacing-[3px] text-small">
                 <thead>
-                    <tr className="text-[11px] font-semibold tracking-[.04em] text-ink-3 uppercase">
+                    {/* Months as the guide writes them, lower case («jul 26»): no upper case here. */}
+                    <tr className="text-small font-medium text-ink-2">
                         <th />
                         {months.map((m) => (
                             <th key={m} className={`px-1 pb-1 whitespace-nowrap ${lit.includes(m) ? 'text-ink' : ''}`}>
@@ -146,14 +107,14 @@ export function HeatMap({ months, rows, lit, currency }: { months: string[]; row
                                     <td
                                         key={m}
                                         title={`${r.name} · ${monthLabel(m)}: ${money(v, currency)}`}
-                                        className={`min-w-[66px] rounded-[7px] px-1 py-2 text-center whitespace-nowrap tabular-nums ${a > 0.55 ? 'text-on-fill' : v ? 'text-ink' : 'text-disabled-ink'} ${lit.includes(m) ? 'outline-2 outline-ink' : ''}`}
-                                        style={{ background: `color-mix(in srgb, var(--color-teal) ${Math.round(a * 100)}%, transparent)` }}
+                                        className={`min-w-[66px] rounded-inner px-1 py-2 text-center whitespace-nowrap tabular-nums ${a > 0.55 ? 'text-on-fill' : v ? 'text-ink' : 'text-disabled-ink'} ${lit.includes(m) ? 'outline-2 outline-ink' : ''}`}
+                                        style={{ background: `color-mix(in oklab, var(--color-teal) ${Math.round(a * 100)}%, transparent)` }}
                                     >
                                         {v ? money(v, currency, true) : '—'}
                                     </td>
                                 );
                             })}
-                            <td className="pl-2.5 text-right font-bold whitespace-nowrap">{money(r.total, currency, true)}</td>
+                            <td className="pl-2.5 text-right font-semibold whitespace-nowrap">{money(r.total, currency, true)}</td>
                         </tr>
                     ))}
                 </tbody>
@@ -177,19 +138,15 @@ export function MonthBarsGap() {
     );
 }
 
-/** The donut while the documents travel: the ring and three legend rows, as gaps. */
-export function DonutGap() {
-    return (
-        <div className="flex flex-wrap items-center gap-[22px]">
-            <span className="block size-[140px] animate-pulse rounded-full border-[22px] border-ink/10" aria-hidden="true" />
-            <div className="flex min-w-[180px] flex-1 flex-col gap-2.5">
-                {[0, 1, 2].map((i) => (
-                    <div key={i} className="flex justify-between gap-2.5">
-                        <Hueco className="h-4 w-32" />
-                        <Hueco className="h-4 w-16" />
-                    </div>
-                ))}
+/** The rows by type while the documents travel: the label and the bar of each, as gaps. */
+export function KindBarsGap() {
+    return [0, 1, 2, 3].map((i) => (
+        <div key={i} className="mb-[11px] py-1">
+            <div className="mb-[5px] flex justify-between gap-2.5">
+                <Hueco className="h-4 w-36" />
+                <Hueco className="h-4 w-20" />
             </div>
+            <Hueco className="h-2 w-full" />
         </div>
-    );
+    ));
 }

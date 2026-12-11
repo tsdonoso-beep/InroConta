@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
-import { Manrope } from 'next/font/google';
+import { Montserrat } from 'next/font/google';
 import { Toaster } from '../shared/ui/toaster.tsx';
 import './globals.css';
 
-const manrope = Manrope({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-manrope' });
+// The company's font (the visual guide, D:/ui-guia): Montserrat, in the weights the scale uses (400, 500, 600).
+const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-montserrat' });
 
 export const metadata: Metadata = {
     title: 'INROCONTA · Contabilidad INROPRIN',
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
     return (
-        <html lang="es" className={manrope.variable}>
+        <html lang="es" className={montserrat.variable}>
             <body>
                 {children}
                 <Toaster />

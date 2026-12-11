@@ -17,14 +17,14 @@ export function Toaster() {
                 duration: 4000,
                 classNames: {
                     // A floating card needs a shadow to stand off the page; the in-page CARD has none.
-                    toast: '!rounded-[12px] !border !border-control !bg-surface !font-sans !text-ink !shadow-card',
-                    title: '!text-[13.5px] !font-semibold',
-                    description: '!text-[12.5px] !text-ink-2',
+                    toast: '!rounded-card !border !border-line !bg-surface !font-sans !text-ink !shadow-card',
+                    title: '!text-ui !font-medium',
+                    description: '!text-small !text-ink-2',
                     success: '[&_[data-icon]]:!text-success',
                     error: '[&_[data-icon]]:!text-danger',
                     info: '[&_[data-icon]]:!text-primary',
-                    actionButton: '!cursor-pointer !rounded-lg !bg-ink !font-semibold !text-on-fill hover:!bg-ink/85',
-                    closeButton: '!cursor-pointer !border-control !bg-surface !text-ink-3 hover:!text-ink',
+                    actionButton: '!cursor-pointer !rounded-lg !bg-ink !font-medium !text-on-fill hover:!bg-ink-hover',
+                    closeButton: '!cursor-pointer !border-line !bg-surface !text-ink-3 hover:!text-ink',
                 },
             }}
         />

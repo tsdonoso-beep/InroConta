@@ -3,8 +3,11 @@
 // Who is signed in, in the top right corner of every page as usual: their Google photo (or
 // initials) and, on click, their name, email and the way out. It used to be a block at the foot of
 // the side menu that took its space (his decision, 21/10/2026).
-import { useEffect, useRef, useState } from 'react';
-import { CARD } from '../../../shared/ui/card.tsx';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { LogOut } from 'lucide-react';
+import { Button } from '../../../shared/ui/button.tsx';
+import { FloatingPanel } from '../../../shared/ui/floating-panel.tsx';
+import { useDismissOnOutside } from '../../../shared/ui/use-dismiss-on-outside.ts';
 
 const initials = (name: string | null, email: string) =>
     (name ?? email)
@@ -21,63 +24,46 @@ function Avatar({ name, email, image }: { name: string | null; email: string; im
         // and no referrer, which Google may refuse.
         return <img src={image} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="size-8 rounded-full object-cover" />;
     return (
-        <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-[12px] font-bold text-primary-strong">
+        <span className="flex size-8 items-center justify-center rounded-full bg-primary-soft text-small font-semibold text-primary-strong">
             {initials(name, email)}
         </span>
     );
 }
 
 export function UserMenu({ email, name, image }: { email: string; name: string | null; image: string | null }) {
+    // As the guide's /dev/inroconta: a floating panel (with its shadow: it is over the page) with the
+    // name, the email and the way out, closed by a click outside or Escape.
     const [open, setOpen] = useState(false);
-    // Fixed, not absolute: the menu scrolls and clips (overflow), and a folded one is 68 px wide.
-    const [at, setAt] = useState({ top: 0, left: 0 });
-    const box = useRef<HTMLDivElement>(null);
-    useEffect(() => {
-        if (!open) return;
-        const close = (e: MouseEvent | KeyboardEvent) => {
-            if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false);
-        };
-        document.addEventListener('mousedown', close);
-        document.addEventListener('keydown', close);
-        return () => {
-            document.removeEventListener('mousedown', close);
-            document.removeEventListener('keydown', close);
-        };
-    }, [open]);
-
+    const anchor = useRef<HTMLButtonElement>(null);
+    const panel = useRef<HTMLDivElement>(null);
+    const roots = useMemo(() => [anchor, panel], []);
+    const close = useCallback(() => setOpen(false), []);
+    useDismissOnOutside(open, roots, close);
     return (
-        <div ref={box} className="relative flex-none">
+        <>
             <button
+                ref={anchor}
                 type="button"
-                onClick={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    setAt({ top: r.bottom + 8, left: Math.max(8, Math.min(r.right - 256, window.innerWidth - 264)) });
-                    setOpen((o) => !o);
-                }}
+                onClick={() => setOpen((o) => !o)}
                 title={name ? `${name} · ${email}` : email}
                 aria-label="Tu cuenta"
                 aria-expanded={open}
-                className="flex rounded-full outline-offset-2 hover:opacity-90 focus-visible:outline-2 focus-visible:outline-primary"
+                className="flex rounded-full outline-offset-2 focus-visible:outline-2 focus-visible:outline-primary"
             >
                 <Avatar name={name} email={email} image={image} />
             </button>
-            {open && (
-                <div style={at} className={`fixed z-50 w-64 ${CARD} p-3.5 text-xs`}>
-                    {name && <div className="truncate text-[13px] font-bold text-ink">{name}</div>}
-                    <div className="truncate text-ink-2" title={email}>
-                        {email}
-                    </div>
-                    {/* Straight out, no «are you sure» step: /api/salir drops the session and goes to /login. */}
-                    <form action="/api/salir" method="post">
-                        <button
-                            type="submit"
-                            className="mt-3 w-full rounded-[9px] border border-control px-3 py-2 text-left text-[12.5px] font-semibold text-ink-2 hover:bg-surface-2 hover:text-ink active:bg-surface-3"
-                        >
-                            Cerrar sesión
-                        </button>
-                    </form>
-                </div>
-            )}
-        </div>
+            <FloatingPanel open={open} anchorRef={anchor} panelRef={panel} label="Tu cuenta" className="w-64 p-3">
+                {name && <p className="truncate text-ui font-semibold">{name}</p>}
+                <p className="truncate text-small text-ink-2" title={email}>
+                    {email}
+                </p>
+                {/* Straight out, no «are you sure» step: /api/salir drops the session and goes to /login. */}
+                <form action="/api/salir" method="post" className="mt-3 border-t border-divider pt-3">
+                    <Button type="submit" variant="ghost">
+                        <LogOut size={16} /> Cerrar sesión
+                    </Button>
+                </form>
+            </FloatingPanel>
+        </>
     );
 }

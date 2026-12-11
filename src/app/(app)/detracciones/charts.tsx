@@ -1,3 +1,5 @@
+'use client';
+
 // The charts of Detracciones: deposits by month of payment (purchases teal, sales primary,
 // stacked), by case, by delay, by counterpart and by goods code. Ports of pintarDetrMeses(),
 // pintarDetrCasos(), pintarDetrPlazo(), pintarDetrTop() and pintarDetrCodigos().
@@ -11,54 +13,56 @@ import {
     type PaymentMonth,
     type Proof,
 } from '../../../modules/detracciones/application/views.ts';
+import { useCallback, useMemo } from 'react';
 import { BarRow, Empty } from '../../../shared/ui/bits.tsx';
 import { monthLabel, thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
+import { MonthChart } from '../_components/month-chart.tsx';
 import { shortSoles, soles } from './labels.tsx';
 
 const NONE = <Empty>Sin constancias con este filtro.</Empty>;
 
-/** `month`: the chosen month of payment ('' none); a click picks it, a second one lets it go. */
+/** `month`: the chosen month of payment ('' none); a click picks it, a second one lets it go. Compras teal, ventas blue, stacked. */
 export function PaymentBars({ months, month, onPick }: { months: PaymentMonth[]; month: string; onPick: (m: string) => void }) {
+    const series = useMemo(
+        () => [
+            { name: 'Compras', color: 'var(--color-teal)', values: months.map((m) => m.purchases) },
+            { name: 'Ventas', color: 'var(--color-primary)', values: months.map((m) => m.sales) },
+        ],
+        [months],
+    );
+    const lit = useMemo(() => (month ? [month] : []), [month]);
+    const tooltip = useCallback(
+        (i: number) => {
+            const m = months[i];
+            const t = m.purchases + m.sales;
+            return (
+                `${monthLabel(m.month)}: ${soles(t)} · ${m.count} constancias` +
+                (m.purchases && m.sales ? ` (compras ${soles(m.purchases)}, ventas ${soles(m.sales)})` : '') +
+                (m.atypical ? ` · ${m.atypical} atípicas` : '')
+            );
+        },
+        [months],
+    );
     if (!months.length) return NONE;
-    const max = Math.max(...months.map((m) => m.purchases + m.sales), 1);
     return (
-        <div className="flex h-[210px] items-end gap-2.5 overflow-x-auto pt-1.5">
-            {months.map((m) => {
-                const t = m.purchases + m.sales;
-                const title =
-                    `${monthLabel(m.month)}: ${soles(t)} · ${m.count} constancias` +
-                    (m.purchases && m.sales ? ` (compras ${soles(m.purchases)}, ventas ${soles(m.sales)})` : '') +
-                    (m.atypical ? ` · ${m.atypical} atípicas` : '');
-                return (
-                    <button
-                        key={m.month}
-                        type="button"
-                        onClick={() => onPick(month === m.month ? '' : m.month)}
-                        title={title}
-                        className={`group flex h-full flex-[1_0_46px] flex-col items-center justify-end gap-1.5 ${month && month !== m.month ? 'opacity-30' : ''}`}
-                    >
-                        <span className="text-[11.5px] font-bold whitespace-nowrap text-ink-2">{shortSoles(t)}</span>
-                        <span
-                            className="flex w-[70%] max-w-[46px] flex-col overflow-hidden rounded-t-[7px] rounded-b-[3px] group-hover:opacity-80"
-                            style={{ height: Math.max(3, (t / max) * 150) }}
-                        >
-                            {m.purchases > 0 && <span className="block bg-teal" style={{ flex: m.purchases }} />}
-                            {m.sales > 0 && <span className="block bg-primary" style={{ flex: m.sales }} />}
-                        </span>
-                        <span className={`text-xs whitespace-nowrap ${month === m.month ? 'font-bold text-ink' : 'text-ink-2'}`}>{monthLabel(m.month)}</span>
-                    </button>
-                );
-            })}
-        </div>
+        <MonthChart
+            months={months.map((m) => m.month)}
+            series={series}
+            lit={lit}
+            short={shortSoles}
+            tooltip={tooltip}
+            onPick={onPick}
+            label="Depósitos de detracción por mes de pago"
+        />
     );
 }
 
-const Swatch = ({ className }: { className: string }) => <i className={`mr-1.5 inline-block size-2.5 rounded-[3px] align-[-1px] ${className}`} />;
+const Swatch = ({ className }: { className: string }) => <i className={`mr-1.5 inline-block size-2.5 rounded-xs align-[-1px] ${className}`} />;
 
 export function PaymentLegend({ direction }: { direction: DetractionFilters['direction'] }) {
     return (
-        <div className="mt-3 flex flex-wrap gap-4 text-xs text-ink-2">
+        <div className="mt-3 flex flex-wrap gap-4 text-small text-ink-2">
             {direction === '' ? (
                 <>
                     <span>
@@ -119,14 +123,14 @@ export function DelayBars({ proofs }: { proofs: Proof[] }) {
                     label={b.label}
                     figures={
                         <>
-                            <b>{thousands(b.count)}</b> · {b.pct}%
+                            <b>{thousands(b.count)}</b> · {b.pct} %
                         </>
                     }
                     pct={b.pct}
                     color={b.color}
                 />
             ))}
-            <p className="mt-1 text-xs text-ink-3">
+            <p className="mt-1 text-small text-ink-3">
                 El depósito vence hasta el 5.° día hábil del mes siguiente a la anotación de la factura en el Registro de Compras.
             </p>
         </>
@@ -143,7 +147,7 @@ export function TopBars({ proofs }: { proofs: Proof[] }) {
             label={t.name}
             figures={
                 <>
-                    <b>{shortSoles(t.amount)}</b> · {t.pct}%
+                    <b>{shortSoles(t.amount)}</b> · {t.pct} %
                 </>
             }
             pct={(100 * t.amount) / max}

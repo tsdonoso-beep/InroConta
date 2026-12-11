@@ -6,7 +6,7 @@
 // not read yet (NOT an error). Everything is drawn at once; only the numbers wait for the base
 // (retentionsStore, read once per tab). The filters, the order and the pages go in the URL
 // (?periodo=&estado=&texto=&orden=&pag=&pag_mal=&pag_leer=), for a link.
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
     DEFAULT_RETENTION_FILTERS,
     filterRetentions,
@@ -21,7 +21,7 @@ import {
     type RetentionMonth,
     type RetentionSort,
 } from '../../../modules/retenciones/application/views.ts';
-import { FilterRow, Notice, SearchBox, SectionTitle } from '../../../shared/ui/bits.tsx';
+import { Empty, FilterRow, Notice, SearchBox } from '../../../shared/ui/bits.tsx';
 import { Card, Kpi, KpiNote, Segmented } from '../../../shared/ui/card.tsx';
 import { monthLabel, thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
@@ -32,6 +32,8 @@ import { retentionsStore } from '../_lib/stores.ts';
 import { urlState } from '../_lib/url-state.ts';
 import { shortSoles, soles } from '../detracciones/labels.tsx';
 import { CreTable, UnreadTable, WrongTable } from './tables.tsx';
+import { MonthChart } from '../_components/month-chart.tsx';
+import { ScreenTitle } from '../_components/screen-title.tsx';
 
 const PAGE = 25;
 
@@ -79,27 +81,20 @@ function RetentionKpiCards({ k }: { k: RetentionKpis | null }) {
 
 /** One bar per month of issue; a click filters that month (another click, every month). */
 function MonthBars({ months, chosen, onPick }: { months: RetentionMonth[]; chosen: string; onPick: (m: string) => void }) {
-    if (!months.length) return <p className="py-2 text-[13px] text-ink-3">Sin retenciones en este filtro.</p>;
-    const max = Math.max(...months.map((m) => m.retained), 1);
+    const series = useMemo(() => [{ name: 'Retenido', color: 'var(--color-teal)', values: months.map((m) => m.retained) }], [months]);
+    const lit = useMemo(() => (chosen ? [chosen] : []), [chosen]);
+    const tooltip = useCallback((i: number) => `${monthLabel(months[i].month)}: ${soles(months[i].retained)} · ${months[i].count} CRE`, [months]);
+    if (!months.length) return <Empty>Sin retenciones en este filtro.</Empty>;
     return (
-        <div className="flex h-[210px] items-end gap-2.5 overflow-x-auto pt-1.5">
-            {months.map((m) => (
-                <button
-                    key={m.month}
-                    type="button"
-                    onClick={() => onPick(chosen === m.month ? '' : m.month)}
-                    title={`${monthLabel(m.month)}: ${soles(m.retained)} · ${m.count} CRE`}
-                    className={`group flex h-full flex-[1_0_46px] cursor-pointer flex-col items-center justify-end gap-1.5 ${chosen && chosen !== m.month ? 'opacity-30' : ''}`}
-                >
-                    <span className="text-[11.5px] font-bold whitespace-nowrap text-ink-2">{shortSoles(m.retained)}</span>
-                    <span
-                        className="block w-[70%] max-w-[46px] rounded-t-[7px] rounded-b-[3px] bg-teal group-hover:opacity-80"
-                        style={{ height: Math.max(3, (m.retained / max) * 150) }}
-                    />
-                    <span className={`text-xs whitespace-nowrap ${chosen === m.month ? 'font-bold text-ink' : 'text-ink-2'}`}>{monthLabel(m.month)}</span>
-                </button>
-            ))}
-        </div>
+        <MonthChart
+            months={months.map((m) => m.month)}
+            series={series}
+            lit={lit}
+            short={shortSoles}
+            tooltip={tooltip}
+            onPick={onPick}
+            label="Retenciones por mes de emisión"
+        />
     );
 }
 
@@ -140,7 +135,7 @@ export function RetencionesView() {
 
     return (
         <>
-            <SectionTitle title="Retenciones" />
+            <ScreenTitle title="Retenciones" />
             {error ? (
                 <Notice>No se pudieron leer las retenciones de la base: {error} El detalle está en el log del servidor.</Notice>
             ) : (
@@ -159,7 +154,7 @@ export function RetencionesView() {
                         )}
                     </Card>
                     <Card className="mb-3.5" title="Retención indebida">
-                        <p className="mb-3 max-w-3xl text-[13px] text-ink-2">
+                        <p className="mb-3 max-w-3xl text-ui text-ink-2">
                             Facturas con detracción a las que además se les retuvo. Es un <b>error</b>: una operación sujeta a detracción no lleva retención
                             (R.S. 037-2002/SUNAT, art. 5). Hay que revertir el CRE o, si la detracción no correspondía, corregir la factura.
                         </p>
@@ -180,7 +175,7 @@ export function RetencionesView() {
                         )}
                     </Card>
                     <Card title="Facturas por leer">
-                        <p className="mb-3 max-w-3xl text-[13px] text-ink-2">
+                        <p className="mb-3 max-w-3xl text-ui text-ink-2">
                             Facturas que un CRE nombra pero que la base todavía no tiene. <b>No es un error</b>: el robot del SIRE o del XML aún no las leyó y
                             se completan solas en su próxima corrida.
                         </p>

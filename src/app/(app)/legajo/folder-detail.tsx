@@ -18,23 +18,29 @@ import { dayTime, dmy, driveFolder, money } from '../../../shared/ui/format.ts';
 import { folderStore } from '../_lib/stores.ts';
 import { Datum, DetailList, LINK } from './detail-bits.tsx';
 import { FolderSources } from './folder-sources.tsx';
+import { Check, Circle, Minus, Upload, X } from 'lucide-react';
 
-const MARK: Record<DocMark, { icon: string; title: string; mark: string; box: string }> = {
-    s: { icon: '✓', title: 'lo tiene', mark: 'text-primary', box: 'border-line bg-surface' },
-    n: { icon: '✗', title: 'falta y no está en ningún lado', mark: 'text-danger', box: 'border-danger-line bg-danger-soft' },
-    p: { icon: '◐', title: 'existe en otro lado: falta subirla a la carpeta', mark: 'text-warning-strong', box: 'border-warning bg-warning-soft' },
-    x: { icon: '—', title: 'no le corresponde (solo importaciones)', mark: 'text-ink-3', box: 'border-line bg-surface' },
-    o: { icon: '○', title: 'no está (no se exige)', mark: 'text-ink-3', box: 'border-line bg-surface' },
+const MARK: Record<DocMark, { icon: React.ReactNode; title: string; mark: string; box: string }> = {
+    s: { icon: <Check size={14} />, title: 'lo tiene', mark: 'text-primary', box: 'border-line bg-surface' },
+    n: { icon: <X size={14} />, title: 'falta y no está en ningún lado', mark: 'text-danger', box: 'border-line bg-danger-soft' },
+    p: {
+        icon: <Upload size={14} />,
+        title: 'existe en otro lado: falta subirla a la carpeta',
+        mark: 'text-warning-strong',
+        box: 'border-warning bg-warning-soft',
+    },
+    x: { icon: <Minus size={14} />, title: 'no le corresponde (solo importaciones)', mark: 'text-ink-3', box: 'border-line bg-surface' },
+    o: { icon: <Circle size={14} />, title: 'no está (no se exige)', mark: 'text-ink-3', box: 'border-line bg-surface' },
 };
 
 function DocBox({ d }: { d: LegajoDoc }) {
     const m = MARK[d.mark];
     return (
-        <div className={`rounded-[10px] border px-2.5 py-2 text-[13px] ${m.box}`} title={m.title}>
-            <span className={`mr-1.5 font-extrabold ${m.mark}`}>{m.icon}</span>
+        <div className={`rounded-control border px-2.5 py-2 text-ui ${m.box}`} title={m.title}>
+            <span className={`mr-1.5 inline-flex align-[-2px] ${m.mark}`}>{m.icon}</span>
             {d.label}
             {d.evidence && (
-                <div className="mt-1 text-xs leading-snug text-warning-strong">
+                <div className="mt-1 text-small leading-snug text-warning-strong">
                     {d.evidence.evidencia}
                     {d.evidence.enlace && (
                         <>
@@ -46,15 +52,15 @@ function DocBox({ d }: { d: LegajoDoc }) {
                     )}
                 </div>
             )}
-            {d.files.length > 1 && <span className="text-xs text-ink-3"> ({d.files.length})</span>}
+            {d.files.length > 1 && <span className="text-small text-ink-3"> ({d.files.length})</span>}
             {d.files.length > 0 && (
                 <div className="mt-1 flex flex-col gap-0.5">
                     {d.files.slice(0, 4).map((a) => (
-                        <a key={a.url} href={a.url} {...LINK} title={a.nombre} className={`truncate text-xs ${LINK.className}`}>
+                        <a key={a.url} href={a.url} {...LINK} title={a.nombre} className={`truncate text-small ${LINK.className}`}>
                             ↗ {a.serie || a.nombre}
                         </a>
                     ))}
-                    {d.files.length > 4 && <span className="text-xs text-ink-3">… y {d.files.length - 4} más</span>}
+                    {d.files.length > 4 && <span className="text-small text-ink-3">… y {d.files.length - 4} más</span>}
                 </div>
             )}
         </div>
@@ -75,7 +81,7 @@ function Detail({ x, d }: { x: Folder; d: FolderDetail }) {
                     <DocBox key={doc.key} d={doc} />
                 ))}
             </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-[18px] gap-y-2.5 text-[13px]">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-[18px] gap-y-2.5 text-ui">
                 <Datum label="Empresa" value={x.company + (x.companySource ? ` (según ${x.companySource})` : '')} />
                 <Datum label="Proyecto (carpeta)" value={c.proyecto} />
                 <Datum label="Centro de costo" value={cc} />
@@ -165,7 +171,7 @@ export function FolderDetailPanel({ folder }: { folder: Folder }) {
     if (error) return <Empty>No se pudo leer el detalle: {error}</Empty>;
     if (!data)
         return (
-            <p className="flex items-center gap-2 py-3 text-[13px] text-ink-3">
+            <p className="flex items-center gap-2 py-3 text-ui text-ink-3">
                 <span className="size-3.5 animate-spin rounded-full border-2 border-control border-t-primary" /> Leyendo los archivos de la carpeta…
             </p>
         );

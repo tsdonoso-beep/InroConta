@@ -1,7 +1,8 @@
-import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import { currentUser } from '../../shared/auth/session.ts';
+import { Notice } from '../../shared/ui/bits.tsx';
 import { CARD } from '../../shared/ui/card.tsx';
+import { CuboRombos } from '../../shared/ui/marca.tsx';
 import { SignInButton } from './sign-in-button.tsx';
 
 // It reads the session (to send a signed-in person on) and ?error=: per request.
@@ -20,16 +21,19 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     return (
         <main className="flex min-h-screen items-center justify-center p-4">
             <div className={`flex w-full max-w-sm flex-col items-center gap-5 ${CARD} p-8 text-center`}>
-                <Image src="/images/IconRoland.png" alt="Roland Print" width={56} height={56} priority />
+                {/* The brand as the menu draws it (the guide's cube of rhombi, filled). */}
+                <CuboRombos size={56} variante="relleno" />
                 <div>
-                    <h1 className="text-xl font-extrabold">
-                        INRO<span className="text-primary">CONTA</span>
-                    </h1>
-                    <p className="mt-1 text-[13px] text-ink-3">Contabilidad · SUNAT, compras y legajo</p>
+                    <h1 className="text-title font-semibold">Inroconta</h1>
+                    <p className="mt-1 text-ui text-ink-2">Contabilidad y legajo</p>
                 </div>
-                {reason && <p className="w-full rounded-xl bg-danger-soft px-4 py-3 text-left text-[13px] text-danger-strong">{reason}</p>}
+                {reason && (
+                    <Notice tone="danger" cerrable={false}>
+                        {reason}
+                    </Notice>
+                )}
                 <SignInButton />
-                <p className="text-xs text-ink-3">Solo cuentas @inroprin.com</p>
+                <p className="text-small text-ink-2">Solo cuentas @inroprin.com</p>
             </div>
         </main>
     );

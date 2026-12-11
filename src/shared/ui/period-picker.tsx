@@ -1,11 +1,15 @@
 'use client';
 
-// The period filter every screen shares: first what kind (día, mes, bimestre, trimestre,
-// semestre, año o rango), then which one. The options are only the periods that have data
-// (`months`, YYYYMM); a day and a range take any date. The value is a code of shared/period.ts.
+// El filtro de período que comparten todas las pantallas: primero de qué tipo (día, mes, bimestre, trimestre,
+// semestre, año o rango) y luego cuál. Las opciones son solo los períodos que tienen datos (`months`, AAAAMM); un
+// día y un rango aceptan cualquier fecha. El valor es un código de period.ts.
+//
+// Hecho con el desplegable (`SelectMenu`) y la fecha (`DateField`) que vienen de GRAMA, no con los controles nativos
+// del navegador: se ven y se comportan igual en todos.
 import { useState } from 'react';
+import { DateField } from './date-field.tsx';
 import { parsePeriod, periodCode, periodLabel, rangeCode, type PeriodKind } from '../period.ts';
-import { CONTROL } from './bits.tsx';
+import { SelectMenu } from './select-menu.tsx';
 
 const KINDS: { value: PeriodKind | ''; label: string }[] = [
     { value: '', label: 'Todo el período' },
@@ -18,7 +22,7 @@ const KINDS: { value: PeriodKind | ''; label: string }[] = [
     { value: 'range', label: 'Rango de fechas' },
 ];
 
-/** The periods of `kind` that have data, newest first, as [code, label]. */
+/** Los períodos de `kind` que tienen datos, el más nuevo primero, como [código, etiqueta]. */
 function optionsOf(kind: PeriodKind, months: string[]): [string, string][] {
     const codes = [...new Set(months.map((m) => periodCode(kind, m)))].filter(Boolean).sort((a, b) => (parsePeriod(a)!.from < parsePeriod(b)!.from ? 1 : -1));
     return codes.map((c) => [c, periodLabel(parsePeriod(c))]);
@@ -33,13 +37,13 @@ export function PeriodPicker({
 }: {
     value: string;
     onChange: (code: string) => void;
-    /** The months with data (YYYYMM), any order. */
+    /** Los meses con datos (AAAAMM), en cualquier orden. */
     months: string[];
     disabled?: boolean;
     allLabel?: string;
 }) {
     const p = parsePeriod(value);
-    // A day or a range chosen but without its dates yet: the kind is remembered here until they come.
+    // Un día o un rango elegido pero sin sus fechas todavía: el tipo se recuerda aquí hasta que lleguen.
     const [pending, setPending] = useState<PeriodKind | null>(null);
     const kind: PeriodKind | '' = p?.kind ?? pending ?? '';
     const [from, setFrom] = useState(p?.kind === 'range' ? p.from : '');
@@ -65,62 +69,34 @@ export function PeriodPicker({
         if (code) onChange(code);
     };
 
+    const periods = kind && kind !== 'day' && kind !== 'range' ? optionsOf(kind, months) : [];
+    // El elegido aunque no tenga datos (un enlace desde otra pantalla).
+    const periodOptions = [...(value && !periods.some(([c]) => c === value) ? [[value, periodLabel(p)] as [string, string]] : []), ...periods].map(
+        ([v, l]) => ({ value: v, label: l }),
+    );
+
     return (
         <div className="flex flex-wrap items-center gap-2">
-            <select
-                aria-label="Tipo de período"
+            <SelectMenu
+                label="Tipo de período"
                 value={kind}
                 disabled={disabled}
-                onChange={(e) => pickKind(e.target.value as PeriodKind | '')}
-                className={CONTROL}
-            >
-                {KINDS.map((k) => (
-                    <option key={k.value} value={k.value}>
-                        {k.value ? k.label : allLabel}
-                    </option>
-                ))}
-            </select>
+                onChange={(k) => pickKind(k as PeriodKind | '')}
+                options={KINDS.map((k) => ({ value: k.value, label: k.value ? k.label : allLabel }))}
+                className="w-44"
+            />
             {kind === 'day' && (
-                <input
-                    type="date"
-                    aria-label="Día"
-                    value={p?.kind === 'day' ? p.from : ''}
-                    disabled={disabled}
-                    onChange={(e) => e.target.value && onChange(`d${e.target.value}`)}
-                    className={CONTROL}
-                />
+                <DateField label="Día" value={p?.kind === 'day' ? p.from : ''} disabled={disabled} onChange={(day) => onChange(day ? `d${day}` : '')} />
             )}
             {kind === 'range' && (
                 <>
-                    <input
-                        type="date"
-                        aria-label="Desde"
-                        value={from}
-                        disabled={disabled}
-                        onChange={(e) => pickRange(e.target.value, to)}
-                        className={CONTROL}
-                    />
-                    <span className="text-xs text-ink-3">a</span>
-                    <input
-                        type="date"
-                        aria-label="Hasta"
-                        value={to}
-                        disabled={disabled}
-                        onChange={(e) => pickRange(from, e.target.value)}
-                        className={CONTROL}
-                    />
+                    <DateField label="Desde" value={from} max={to || undefined} disabled={disabled} onChange={(day) => pickRange(day, to)} />
+                    <span className="text-small text-ink-2">a</span>
+                    <DateField label="Hasta" value={to} min={from || undefined} disabled={disabled} onChange={(day) => pickRange(from, day)} />
                 </>
             )}
-            {kind && kind !== 'day' && kind !== 'range' && (
-                <select aria-label="Período" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} className={CONTROL}>
-                    {/* The chosen one even if it has no data (a link from another screen). */}
-                    {!optionsOf(kind, months).some(([c]) => c === value) && value && <option value={value}>{periodLabel(p)}</option>}
-                    {optionsOf(kind, months).map(([c, label]) => (
-                        <option key={c} value={c}>
-                            {label}
-                        </option>
-                    ))}
-                </select>
+            {periodOptions.length > 0 && kind && kind !== 'day' && kind !== 'range' && (
+                <SelectMenu label="Período" value={value} disabled={disabled} onChange={onChange} options={periodOptions} className="w-60" />
             )}
         </div>
     );

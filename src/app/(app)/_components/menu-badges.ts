@@ -10,8 +10,8 @@ import { useDocs } from '../_comprobantes/docs-store.ts';
 import { changesStore, detractionsStore, foldersStore, noOcStore } from '../_lib/stores.ts';
 import { usePeekSscoHits } from '../_ruc/ssco-warning.tsx';
 
-export type BadgeTone = 'danger' | 'muted' | 'info';
-export type MenuBadges = Partial<Record<string, MenuCount & { tone: BadgeTone }>>;
+// Neutral, as the guide's menu draws them: the count is enough, the color is the section's.
+export type MenuBadges = Partial<Record<string, MenuCount>>;
 
 export function useMenuBadges(): MenuBadges {
     const docs = useDocs().snapshot?.docs;
@@ -26,15 +26,13 @@ export function useMenuBadges(): MenuBadges {
         const fix = detractions?.proofs.filter((p) => toCorrect(p.case)).length;
         const sscoDocs = ssco?.docs.length;
         return {
-            impuestos: review === undefined ? undefined : { count: review, title: `${review} detracciones a revisar`, tone: 'danger' },
+            impuestos: review === undefined ? undefined : { count: review, title: `${review} detracciones a revisar` },
             detracciones:
-                fix === undefined
-                    ? undefined
-                    : { count: fix, title: `${fix} constancias para corregir (el monto no cuadra con la factura, o no hay factura)`, tone: 'danger' },
-            ruc: sscoDocs === undefined ? undefined : { count: sscoDocs, title: `${sscoDocs} comprobantes recibidos de proveedores SSCO`, tone: 'danger' },
-            legajo: folders ? { ...incompleteCount(folders.folders), tone: 'muted' } : undefined,
-            sinoc: noOc ? { ...highNoOcCount(noOc.noOc), tone: 'danger' } : undefined,
-            cambios: changes ? { ...lastReadChanges(changes.changes), tone: 'info' } : undefined,
+                fix === undefined ? undefined : { count: fix, title: `${fix} constancias para corregir (el monto no cuadra con la factura, o no hay factura)` },
+            ruc: sscoDocs === undefined ? undefined : { count: sscoDocs, title: `${sscoDocs} comprobantes recibidos de proveedores SSCO` },
+            legajo: folders ? incompleteCount(folders.folders) : undefined,
+            sinoc: noOc ? highNoOcCount(noOc.noOc) : undefined,
+            cambios: changes ? lastReadChanges(changes.changes) : undefined,
         };
     }, [docs, folders, noOc, changes, detractions, ssco]);
 }

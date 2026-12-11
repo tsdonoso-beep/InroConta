@@ -62,10 +62,10 @@ export function OcView() {
     const v = useSunatView();
     const { f, k, cur, buying, ready } = v;
     const failed = !!v.error;
-    const ccNote = buying && ready ? `${pct(costCenters(v.shown).withCostCenter, v.shown.length)}% del gasto ya tiene centro de costo` : '';
+    const ccNote = buying && ready ? `${pct(costCenters(v.shown).withCostCenter, v.shown.length)} % del gasto ya tiene centro de costo` : '';
     return (
         <>
-            <PageHeader title="OC y centros de costo" />
+            <PageHeader title="OC y centros de costo" origin />
             <FilterBar {...v.bar} />
             {buying ? (
                 <OcKpis k={k} cur={cur} />

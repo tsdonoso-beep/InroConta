@@ -18,7 +18,7 @@ import {
     type MissingSort,
     type ProofSort,
 } from '../../../modules/detracciones/application/views.ts';
-import { FilterRow, Notice, SearchBox, SectionTitle, Select, TextButton } from '../../../shared/ui/bits.tsx';
+import { FilterRow, Notice, SearchBox, Select, TextButton } from '../../../shared/ui/bits.tsx';
 import { Card, Segmented } from '../../../shared/ui/card.tsx';
 import { PeriodPicker } from '../../../shared/ui/period-picker.tsx';
 import { monthLabel, thousands } from '../../../shared/ui/format.ts';
@@ -31,6 +31,7 @@ import { BarsGap, CaseBars, DelayBars, GoodsBars, PaymentBars, PaymentLegend, To
 import { DetractionKpis } from './kpis.tsx';
 import { soles } from './labels.tsx';
 import { MissingTable, ProofsTable, STEP } from './tables.tsx';
+import { ScreenTitle } from '../_components/screen-title.tsx';
 
 const PROOF_SORTS: { value: ProofSort; label: string }[] = [
     { value: 'paid-desc', label: 'Pago más reciente' },
@@ -118,7 +119,7 @@ export function DetraccionesView() {
 
     return (
         <>
-            <SectionTitle title="Detracciones" />
+            <ScreenTitle title="Detracciones" />
             {error ? (
                 <Notice>No se pudieron leer las detracciones de la base: {error} El detalle está en el log del servidor.</Notice>
             ) : (

@@ -18,7 +18,7 @@ import {
     type FolderSort,
     type FolderState,
 } from '../../../modules/legajo/application/views.ts';
-import { BarRow, FilterRow, Notice, Ring, SearchBox, SectionTitle, Select } from '../../../shared/ui/bits.tsx';
+import { BarRow, FilterRow, Notice, Ring, SearchBox, Select } from '../../../shared/ui/bits.tsx';
 import { Card, Kpi, KpiNote, Segmented } from '../../../shared/ui/card.tsx';
 import { thousands } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
@@ -27,6 +27,8 @@ import { KpiGrid } from '../_comprobantes/kpi-cards.tsx';
 import { folderStore, foldersStore } from '../_lib/stores.ts';
 import { urlState } from '../_lib/url-state.ts';
 import { FolderTable } from './folder-table.tsx';
+import { ScreenTitle } from '../_components/screen-title.tsx';
+import { FilterPill } from '../../../shared/ui/filter-pill.tsx';
 
 const PAGE = 50;
 
@@ -44,9 +46,10 @@ const AREAS: { value: FolderArea; label: string }[] = [
     { value: '0', label: 'Nacionales' },
     { value: '1', label: 'COMEX' },
 ];
-const STATES: { value: FolderState; label: string; title?: string }[] = [
+// Five states: a dropdown pill, not a segmented control (the guide allows 2 to 4 there).
+const STATES: { value: FolderState; label: string }[] = [
     { value: 'INC', label: 'Incompletas' },
-    { value: 'SUBIR', label: '◐ Por subir', title: 'El documento existe en Almacén, COMEX o SUNAT, pero no está en la carpeta' },
+    { value: 'SUBIR', label: 'Por subir (está en Almacén, COMEX o SUNAT)' },
     { value: 'OK', label: 'Completas' },
     { value: 'VACÍA', label: 'Vacías' },
     { value: '', label: 'Todas' },
@@ -98,7 +101,7 @@ function LegajoKpis({ k }: { k: FolderKpis | null }) {
                             </KpiNote>
                         )}
                     </Kpi>
-                    <Kpi label="◐ Existe, falta subirla" value={k && n(k.toUpload.total)}>
+                    <Kpi label="Existe, falta subirla" value={k && n(k.toUpload.total)}>
                         {k && (
                             <KpiNote>
                                 guía en Almacén: {n(k.toUpload.guideInWarehouse)} · DAM / costeo en COMEX: {n(k.toUpload.damOrCostingInComex)} · factura en
@@ -156,11 +159,11 @@ export function LegajoView() {
 
     return (
         <>
-            <SectionTitle title="Legajo por OC" />
+            <ScreenTitle title="Legajo por OC" />
             {error && <Notice>No se pudieron leer las carpetas de OC de la base: {error} El detalle está en el log del servidor.</Notice>}
             <FilterRow>
                 <Segmented options={AREAS} value={filters.area} onChange={(area) => change({ area })} />
-                <Segmented options={STATES} value={filters.state} onChange={(state) => change({ state })} />
+                <FilterPill options={STATES} value={filters.state} onChange={(state) => change({ state })} />
                 <Select
                     label="Empresa"
                     title="La contabilidad se lleva por empresa: INROPRIN o cada consorcio"
@@ -214,7 +217,7 @@ export function LegajoView() {
                                   label={r.buyer === UNKNOWN_BUYER ? 'Por identificar' : r.buyer}
                                   figures={
                                       <>
-                                          <b>{r.pct}%</b> · {r.complete} de {r.count}
+                                          <b>{r.pct} %</b> · {r.complete} de {r.count}
                                       </>
                                   }
                                   pct={r.pct}

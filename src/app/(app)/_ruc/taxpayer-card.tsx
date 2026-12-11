@@ -5,37 +5,39 @@
 // and sscoChip (VistaConsultaRuc.html).
 import type { ReactNode } from 'react';
 import { isNaturalPerson, isOdd, placeOf, type SscoEntry } from '../../../modules/ruc/application/views.ts';
+import { Notice } from '../../../shared/ui/bits.tsx';
 import { Chip } from '../../../shared/ui/card.tsx';
 import { dmy } from '../../../shared/ui/format.ts';
 import { Hueco } from '../../../shared/ui/hueco.tsx';
 import type { RucIndex } from '../_lib/stores.ts';
+import { Check } from 'lucide-react';
 
 /** The red chip of a RUC in the SSCO list (nothing when it is not, or the list is not here). */
 export function SscoChip({ entry }: { entry: SscoEntry | null | undefined }) {
     if (!entry) return null;
     return (
         <Chip tone="danger" title={`${entry.resolution} · firme el ${dmy(entry.finalDate)}`}>
-            ⚠ Sin capacidad operativa (SSCO)
+            Sin capacidad operativa (SSCO)
         </Chip>
     );
 }
 
-/** «✓ Buen contribuyente» next to a supplier in a list. */
+/** «Buen contribuyente», with its check, next to a supplier in a list. */
 export const GoodTaxpayerMark = () => (
-    <span className="font-bold text-success-strong" title="Buen contribuyente (padrón de SUNAT)">
-        ✓ Buen contribuyente
+    <span className="inline-flex items-center gap-1 font-medium text-success-strong" title="Buen contribuyente (padrón de SUNAT)">
+        <Check size={14} /> Buen contribuyente
     </span>
 );
 
 const Box = ({ children, className = 'mb-3' }: { children: ReactNode; className?: string }) => (
-    <div className={`rounded-xl border border-line bg-surface-2 px-3.5 py-3 ${className}`}>{children}</div>
+    <div className={`rounded-card border border-line bg-surface-2 px-3.5 py-3 ${className}`}>{children}</div>
 );
 
 function Head({ ruc, name }: { ruc: string; name: string }) {
     return (
         <>
-            <div className="text-[15px] font-bold">{name || ruc}</div>
-            <div className="mt-0.5 text-[11.5px] text-ink-3">RUC {ruc}</div>
+            <div className="text-heading font-semibold">{name || ruc}</div>
+            <div className="mt-0.5 text-caption text-ink-3">RUC {ruc}</div>
         </>
     );
 }
@@ -65,7 +67,7 @@ export function TaxpayerCardView({ ruc, name, idx, missing, className }: { ruc: 
         return (
             <Box className={className}>
                 <Head ruc={ruc} name={name || (missing ? `RUC ${ruc}` : '')} />
-                <p className="mt-1.5 text-xs text-ink-3">{missing ?? 'Todavía sin ficha de SUNAT para este RUC: el robot la trae en su próxima corrida.'}</p>
+                <p className="mt-1.5 text-small text-ink-3">{missing ?? 'Todavía sin ficha de SUNAT para este RUC: el robot la trae en su próxima corrida.'}</p>
             </Box>
         );
     }
@@ -78,7 +80,7 @@ export function TaxpayerCardView({ ruc, name, idx, missing, className }: { ruc: 
             <div className="mt-2 mb-1.5 flex flex-wrap gap-1.5">
                 {card.goodTaxpayer ? (
                     <Chip tone="ok" title="Está en el padrón de Buenos Contribuyentes de SUNAT">
-                        ✓ Buen contribuyente
+                        Buen contribuyente
                     </Chip>
                 ) : card.checkedOn ? (
                     <Chip tone="muted">No es buen contribuyente</Chip>
@@ -96,7 +98,7 @@ export function TaxpayerCardView({ ruc, name, idx, missing, className }: { ruc: 
                 )}
                 <SscoChip entry={idx.ssco(ruc)} />
             </div>
-            <div className="text-[13px] leading-[1.45] [overflow-wrap:anywhere] text-ink-2">
+            <div className="text-ui leading-[1.45] [overflow-wrap:anywhere] text-ink-2">
                 {card.address || place ? (
                     <>
                         <b>Domicilio fiscal:</b> {card.address || '—'}
@@ -108,7 +110,7 @@ export function TaxpayerCardView({ ruc, name, idx, missing, className }: { ruc: 
                     </span>
                 )}
             </div>
-            {card.checkedOn && <div className="mt-1 text-xs text-ink-3">Condición consultada en SUNAT el {dmy(card.checkedOn)}</div>}
+            {card.checkedOn && <div className="mt-1 text-small text-ink-3">Condición consultada en SUNAT el {dmy(card.checkedOn)}</div>}
         </Box>
     );
 }
@@ -117,8 +119,8 @@ export function TaxpayerCardView({ ruc, name, idx, missing, className }: { ruc: 
 export function RucListsError({ error }: { error: string | null }) {
     if (!error) return null;
     return (
-        <p className="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-[13px] text-danger-strong">
+        <Notice tone="danger" cerrable={false}>
             No se pudieron leer las fichas de SUNAT y la lista SSCO de la base: {error} El detalle está en el log del servidor.
-        </p>
+        </Notice>
     );
 }

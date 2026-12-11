@@ -17,7 +17,7 @@ import {
     type NoOcSort,
 } from '../../../modules/legajo/application/views.ts';
 import { Card, Kpi, KpiNote, Segmented } from '../../../shared/ui/card.tsx';
-import { FilterRow, Notice, SearchBox, SectionTitle } from '../../../shared/ui/bits.tsx';
+import { FilterRow, Notice, SearchBox } from '../../../shared/ui/bits.tsx';
 import { Pager, SortSelect, usePaged } from '../../../shared/ui/pager.tsx';
 import { PeriodPicker } from '../../../shared/ui/period-picker.tsx';
 import { money, thousands } from '../../../shared/ui/format.ts';
@@ -25,6 +25,7 @@ import { KpiGrid } from '../_comprobantes/kpi-cards.tsx';
 import { noOcStore } from '../_lib/stores.ts';
 import { urlState } from '../_lib/url-state.ts';
 import { NoOcTable, NoOcTableGap } from './no-oc-table.tsx';
+import { ScreenTitle } from '../_components/screen-title.tsx';
 
 const PAGE = 50;
 
@@ -65,7 +66,7 @@ export function SinOcView() {
     const k = data ? noOcKpis(data.noOc, f.area, f.period) : null;
     return (
         <>
-            <SectionTitle title="Facturas sin OC" />
+            <ScreenTitle title="Facturas sin OC" />
             {error && <Notice>No se pudieron leer las facturas sin OC de la base: {error} El detalle está en el log del servidor.</Notice>}
             <FilterRow>
                 <Segmented options={SIGNALS} value={f.signal} onChange={(signal) => set({ signal })} />

@@ -9,7 +9,7 @@ export function Datum({ label, value }: { label: string; value: ReactNode }) {
     if (!value) return null;
     return (
         <div>
-            <span className="mb-0.5 block text-[11px] font-bold tracking-[.05em] text-ink-3 uppercase">{label}</span>
+            <span className="mb-0.5 block text-caption font-medium tracking-[.06em] text-ink-2 uppercase">{label}</span>
             {value}
         </div>
     );
@@ -18,8 +18,8 @@ export function Datum({ label, value }: { label: string; value: ReactNode }) {
 /** A titled list under the grid. */
 export function DetailList({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <div className="mt-3 text-[12.5px]">
-            <b className="mb-1 block text-[11px] tracking-[.05em] text-ink-3 uppercase">{title}</b>
+        <div className="mt-3 text-small">
+            <b className="mb-1 block text-caption font-medium tracking-[.06em] text-ink-2 uppercase">{title}</b>
             {children}
         </div>
     );

@@ -15,7 +15,10 @@ const tables = new Set([...sql.matchAll(/create table (?:if not exists )?(\w+)/g
 const compositions = ['legajo', 'detracciones', 'retenciones', 'kardex', 'ruc'].map((c) =>
     readFileSync(join(process.cwd(), 'src', 'modules', c, 'composition.ts'), 'utf8'),
 );
-const watched = compositions.flatMap((src) => [...src.matchAll(/watching\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/'(\w+)'/g)].map((t) => t[1])));
+// watchingAs('<cache name>', ...tables): the first name is the cache's, not a table.
+const watched = compositions.flatMap((src) =>
+    [...src.matchAll(/watching(As)?\(([^)]*)\)/g)].flatMap((m) => [...m[2].matchAll(/'([\w-]+)'/g)].map((t) => t[1]).slice(m[1] ? 1 : 0)),
+);
 
 describe('watched tables', () => {
     it('the compositions watch something', () => expect(watched.length).toBeGreaterThan(10));

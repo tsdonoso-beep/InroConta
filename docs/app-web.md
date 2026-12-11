@@ -180,7 +180,25 @@ frío, y cada instancia nueva releía el libro entero. Ahora el libro viaja **po
   lo que ya tiene se pinta al instante, aunque se haya cerrado la pestaña, y solo viajan los meses
   cuya huella cambió.
 - El detalle de un comprobante (`/api/comprobantes/lineas?…&mes=`) lee solo su mes.
-- **Falta:** Precios (`/api/comprobantes/productos`) todavía lee el libro entero.
+- Precios (`/api/comprobantes/productos`) arma los productos leyendo los meses uno a uno, cada
+  uno de la caché de datos; se guarda bajo el md5 de todas las huellas.
+- **La memoria de la instancia ya no es la única caché del servidor.** `shared/cache/persist.ts`
+  guarda cada lectura en la caché de datos de Next en Vercel (`unstable_cache`), compartida entre
+  instancias y que sobrevive al arranque en frío: un mes bajo su huella (para siempre), las demás
+  lecturas bajo su versión de tablas (`watchingAs(nombre, ...tablas)`, como mucho 2 h). Se guarda
+  en gzip+base64; lo que pase de 1,9 MB comprimido no se guarda (Vercel corta en 2 MB) y se lee
+  como antes. Un error nunca se guarda. Medido el 02/12 en local: tras reiniciar el servidor, todo
+  sale de esa caché en 10–80 ms sin leer el libro de Supabase.
+- Las huellas se sirven al instante con la última respuesta y se refrescan detrás
+  (`version_de_meses` tarda 2–8 s y una vez pasó el límite de 8 s de PostgREST).
+- **Buscar factura en un navegador sin los meses** (su primera visita): `/api/comprobantes/buscar?q=`
+  pregunta a la base solo la columna `periodo` de lo que puede coincidir (`search-candidates.ts`:
+  serie-número, RUC, número, importe, placa, DUA o palabras de la razón social), lee esos meses de
+  la caché y busca con el mismo `searchDocs` de la pantalla. 0,3–0,9 s con la caché caliente.
+- El orden de carga (docs/ESTRATEGIA-DE-CARGA.md): `_components/first-views.tsx` calienta, ocioso y
+  de una en una, la primera vista de Cambios, Retenciones, Detracciones, Sin OC, RUC y Legajo
+  (Kardex, ~5 MB, y Precios se leen al abrirlos); Buscar factura precarga las líneas de la página
+  visible.
 
 Una columna nueva del libro va en tres sitios: `READS`/`MONTH_READS` de `detail-v2-read.ts` y la
 huella de `version_de_meses` (si no, ese cambio no llega al navegador hasta que cambie otra cosa

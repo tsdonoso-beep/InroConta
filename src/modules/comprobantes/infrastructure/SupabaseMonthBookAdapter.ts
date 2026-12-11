@@ -10,7 +10,7 @@ import { detailLinesFromV2 } from '../../../shared/lib/export/detail-v2.ts';
 import { PART_TABLES, readMonthSource, readSharedSource, SHARED_TABLES, type SharedSource } from '../../../shared/lib/export/detail-v2-read.ts';
 import type { FilaDetalleCpe } from '../../../shared/lib/export/items-sunat.ts';
 import { serviceClient } from '../../../shared/supabase/service.ts';
-import { watching } from '../../../shared/supabase/table-versions.ts';
+import { watchingAs } from '../../../shared/supabase/table-versions.ts';
 import type { MonthBookPort, MonthVersions } from '../application/ports/MonthBookPort.ts';
 import { sourceFailed, type ComprobantesError } from '../domain/errors.ts';
 
@@ -28,6 +28,7 @@ const failed = (what: string) => (e: unknown) => {
 export class SupabaseMonthBookAdapter implements MonthBookPort {
     private readonly months = new Map<string, Promise<Result<FilaDetalleCpe[], ComprobantesError>>>();
     private readonly versions: () => Promise<Result<MonthVersions, ComprobantesError>>;
+    private lastVersions: MonthVersions | null = null;
     private readonly shared: () => Promise<Result<SharedSource, ComprobantesError>>;
 
     constructor(private readonly companyRuc: string) {
@@ -42,17 +43,27 @@ export class SupabaseMonthBookAdapter implements MonthBookPort {
                 }
             },
             FIFTEEN_MINUTES,
-            watching(...BOOK_TABLES),
+            // In the data cache too: working them out takes the base 2-8 s, once per change for all instances.
+            watchingAs('libro-huellas', ...BOOK_TABLES),
         );
         this.shared = memoResult(
             () => readSharedSource(serviceClient(), companyRuc).then((s) => ok<SharedSource, ComprobantesError>(s), failed('reading the shared parts')),
             FIFTEEN_MINUTES,
-            watching(...SHARED_TABLES),
+            watchingAs('libro-comun', ...SHARED_TABLES),
         );
     }
 
+    /**
+     * The fingerprints. Working them out takes the base ~2-5 s when a table of the book was written,
+     * so once there is an answer it is given at once while the new one is worked out behind
+     * (stale-while-revalidate): a change reaches the browser on its next check, a few minutes later.
+     */
     monthVersions(): Promise<Result<MonthVersions, ComprobantesError>> {
-        return this.versions();
+        const fresh = this.versions().then((r) => {
+            if (r.isOk()) this.lastVersions = r.value;
+            return r;
+        });
+        return this.lastVersions ? Promise.resolve(ok(this.lastVersions)) : fresh;
     }
 
     /** The lines of `month` as they are under `version` (its fingerprint): read once per instance. */

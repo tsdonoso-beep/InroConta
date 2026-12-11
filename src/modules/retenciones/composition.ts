@@ -2,7 +2,7 @@
 import 'server-only';
 import { memoResult } from '../../shared/cache/memo.ts';
 import { COMPANY_RUC } from '../../shared/config/company.ts';
-import { watching } from '../../shared/supabase/table-versions.ts';
+import { watchingAs } from '../../shared/supabase/table-versions.ts';
 import { SupabaseRetentionsAdapter } from './infrastructure/SupabaseRetentionsAdapter.ts';
 
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -11,5 +11,5 @@ const port = new SupabaseRetentionsAdapter();
 export const getRetentions = memoResult(
     () => port.read(COMPANY_RUC),
     TEN_MINUTES,
-    watching('retencion_comprobante', 'contribuyente', 'retencion_documento', 'comprobante', 'registro_compras', 'detraccion_constancia'),
+    watchingAs('retenciones', 'retencion_comprobante', 'contribuyente', 'retencion_documento', 'comprobante', 'registro_compras', 'detraccion_constancia'),
 );

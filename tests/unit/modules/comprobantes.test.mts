@@ -88,7 +88,7 @@ describe('summary', () => {
     it('compares a month with the previous one', () => {
         const pen = scope(docs, { origin: 'compra', currency: 'PEN', period: '', text: '' });
         const k = kpis(pen, ofPeriod(pen, 'm202609'), months, 'm202609');
-        expect(k.change).toEqual({ pct: Math.round((100 * (472 - 1180)) / 1180), previous: 'ago 26' });
+        expect(k.change).toEqual({ pct: Math.round((100 * (472 - 1180)) / 1180), previous: 'Agosto 2026' });
     });
 
     it('filters a quarter by SUNAT period and a range by date of issue', () => {

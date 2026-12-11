@@ -12,13 +12,15 @@ import type { Result } from 'neverthrow';
 export interface Watch {
     version: () => Promise<string | undefined>;
     capMs: number;
+    /** Where a read is kept under its version beyond this instance (persist.ts, `watchingAs`). */
+    persist?: <T, E>(version: string, read: () => Promise<Result<T, E>>) => Promise<Result<T, E>>;
 }
 
 export function memoResult<T, E>(read: () => Promise<Result<T, E>>, maxAgeMs: number, watch?: Watch): (fresh?: boolean) => Promise<Result<T, E>> {
     let cached: { at: number; version?: string; value: Promise<Result<T, E>> } | null = null;
 
     const start = (version?: string) => {
-        const value = read().then(
+        const value = (watch?.persist && version ? watch.persist(version, read) : read()).then(
             (r) => {
                 if (r.isErr() && cached?.value === value) cached = null;
                 return r;

@@ -6,7 +6,7 @@ import 'server-only';
 import { err, ok } from 'neverthrow';
 import { memoByKey, memoResult } from '../../shared/cache/memo.ts';
 import { COMPANY_RUC } from '../../shared/config/company.ts';
-import { watching } from '../../shared/supabase/table-versions.ts';
+import { watchingAs } from '../../shared/supabase/table-versions.ts';
 import { SupabaseLegajoAdapter } from './infrastructure/SupabaseLegajoAdapter.ts';
 
 const TEN_MINUTES = 10 * 60 * 1000;
@@ -17,10 +17,14 @@ export const getFolders = memoResult(
     TEN_MINUTES,
     // Not cambio nor corrida: the CONCAR robot writes them every 5 min while Contabilidad registers, and
     // the copy of sources that the folders show writes the OC tables whenever it changes something.
-    watching('carpeta_oc', 'orden_compra', 'centro_costo', 'vale_almacen', 'orden_compra_dua', 'comprobante_oc', 'archivo', 'comprobante'),
+    watchingAs('legajo-carpetas', 'carpeta_oc', 'orden_compra', 'centro_costo', 'vale_almacen', 'orden_compra_dua', 'comprobante_oc', 'archivo', 'comprobante'),
 );
-export const getNoOc = memoResult(() => port.readNoOc(COMPANY_RUC), TEN_MINUTES, watching('comprobante', 'contribuyente', 'comprobante_oc', 'orden_compra'));
-export const getChanges = memoResult(() => port.readChanges(COMPANY_RUC), TEN_MINUTES, watching('cambio'));
+export const getNoOc = memoResult(
+    () => port.readNoOc(COMPANY_RUC),
+    TEN_MINUTES,
+    watchingAs('legajo-sin-oc', 'comprobante', 'contribuyente', 'comprobante_oc', 'orden_compra'),
+);
+export const getChanges = memoResult(() => port.readChanges(COMPANY_RUC), TEN_MINUTES, watchingAs('legajo-cambios', 'cambio'));
 
 export const getFolder = memoByKey(async (folderId: string) => {
     if (!/^[\w-]{10,}$/.test(folderId)) return err({ kind: 'not-found' as const, message: 'Carpeta inválida.' });

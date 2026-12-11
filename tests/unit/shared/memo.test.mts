@@ -33,6 +33,23 @@ describe('memoResult with a watch', () => {
         expect((await m.get())._unsafeUnwrap()).toBe(3);
     });
 
+    it('keeps a read beyond the instance only when there is a version (watchingAs)', async () => {
+        let version: string | undefined = 'a';
+        const kept: string[] = [];
+        const get = memoResult(async () => ok(1), 10 * MIN, {
+            version: async () => version,
+            capMs: 120 * MIN,
+            persist: (v, read) => {
+                kept.push(v);
+                return read();
+            },
+        });
+        await get();
+        version = undefined;
+        await get(true);
+        expect(kept).toEqual(['a']);
+    });
+
     it('goes by maxAgeMs when the base cannot tell', async () => {
         const m = setup(undefined);
         await m.get();

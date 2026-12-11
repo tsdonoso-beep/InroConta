@@ -3,6 +3,7 @@ import type { DocsSnapshot } from '../../domain/entities/Doc.ts';
 import type { ComprobantesError } from '../../domain/errors.ts';
 import { documentLines, indexLines, lineKey, type DocumentLines } from '../../domain/policies/document-lines.ts';
 import { documentsFromLines } from '../../domain/policies/documents-from-lines.ts';
+import { productsFromLines, type ProductList } from '../../domain/policies/products.ts';
 import type { MonthBookPort, MonthVersions } from '../ports/MonthBookPort.ts';
 
 /** One month of the documents, and the fingerprint it was read under. */
@@ -35,6 +36,21 @@ export class GetMonthDocs {
         if (!version) return ok({ month, version: 'none', snapshot: { docs: [], lines: 0, readAt, version: 'none' } });
         const lines = await this.book.readMonth(Number(month), version);
         return lines.map((l) => ({ month, version, snapshot: { docs: documentsFromLines(l), lines: l.length, readAt, version } }));
+    }
+
+    /** Everything bought, with its price month by month (Precios): every month's lines, each read once. */
+    async products(): Promise<Result<ProductList & { readAt: string }, ComprobantesError>> {
+        const versions = await this.book.monthVersions();
+        if (versions.isErr()) return err(versions.error);
+        const months = Object.keys(versions.value).sort();
+        const lines: Parameters<typeof productsFromLines>[0] = [];
+        // One month after another: at once they slow each other down in the base.
+        for (const m of months) {
+            const r = await this.book.readMonth(Number(m), versions.value[m]);
+            if (r.isErr()) return err(r.error);
+            lines.push(...r.value);
+        }
+        return ok({ ...productsFromLines(lines), readAt: new Date().toISOString() });
     }
 
     /** The lines of one document (Buscar factura), from its month only. */

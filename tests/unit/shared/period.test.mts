@@ -19,8 +19,8 @@ describe('period', () => {
         expect(periodCode('quarter', '202608')).toBe('t2026-3');
         expect(periodCode('bimester', '202601')).toBe('b2026-1');
         expect(rangeCode('2026-09-30', '2026-09-01')).toBe('r2026-09-01_2026-09-30');
-        expect(periodLabel(parsePeriod('t2026-3'))).toBe('3.er trimestre 2026 (jul–set)');
-        expect(periodLabel(parsePeriod('m202609'))).toBe('set 26');
+        expect(periodLabel(parsePeriod('t2026-3'))).toBe('3.er trimestre 2026 (Julio–Septiembre)');
+        expect(periodLabel(parsePeriod('m202609'))).toBe('Septiembre 2026');
         expect(periodLabel(parsePeriod('r2026-09-01_2026-09-15'))).toBe('01/09/2026 – 15/09/2026');
     });
 

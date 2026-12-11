@@ -12,7 +12,7 @@
 import { gzipSync } from 'node:zlib';
 
 const BASE = process.env.PERF_URL ?? 'http://localhost:3000';
-const SCREENS = (process.env.PERF_SCREENS ?? '/,/impuestos,/legajo,/sin-oc,/cambios,/api/comprobantes,/api/legajo,/login').split(',');
+const SCREENS = (process.env.PERF_SCREENS ?? '/,/impuestos,/legajo,/sin-oc,/cambios,/api/comprobantes/meses,/api/legajo,/login').split(',');
 const RUNS = 6;
 const rsc = process.argv.includes('--rsc');
 

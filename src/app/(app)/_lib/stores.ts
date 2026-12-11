@@ -3,7 +3,7 @@
 // The tab's stores of everything that is not the documents (those are _comprobantes/docs-store.ts):
 // each one is read once per tab, the first time a screen uses it, and shared by every screen.
 import { useMemo } from 'react';
-import type { DocumentLines, ProductList } from '../../../modules/comprobantes/application/views.ts';
+import { splitNumber, type DocumentLines, type ProductList, type WireDocs } from '../../../modules/comprobantes/application/views.ts';
 import type { Detractions } from '../../../modules/detracciones/application/views.ts';
 import type { KardexRead, WireKardex } from '../../../modules/kardex/application/views.ts';
 import type { Retentions } from '../../../modules/retenciones/application/views.ts';
@@ -24,11 +24,19 @@ export const productsStore = resource<ProductList & { readAt: string }>('/api/co
 
 export const folderStore = keyed<FolderDetail>((id) => `/api/legajo/carpeta/${encodeURIComponent(id)}`);
 export const fichaStore = keyed<{ ficha: SunatFicha | null }>((ruc) => `/api/ruc/${encodeURIComponent(ruc)}`);
-/** Key: «ruc|serie|numero|mes» (mes = the document's period, AAAAMM; 0 without one). */
+/** The key of a document's lines in linesStore. */
+export const linesKeyOf = (d: { issuerRuc: string; ruc: string; number: string; period: string }) => {
+    const { series, num } = splitNumber(d.number);
+    return `${d.issuerRuc || d.ruc}|${series}|${num}|${d.period || '0'}`;
+};
+/** Key: «ruc|serie|numero|mes» (mes = the document's period, AAAAMM; 0 without one): linesKeyOf. */
 export const linesStore = keyed<DocumentLines>((key) => {
     const [ruc, serie, numero, mes] = key.split('|');
     return `/api/comprobantes/lineas?${new URLSearchParams({ ruc, serie, numero, mes })}`;
 });
+
+/** Buscar factura on the server while the browser does not have the months yet (its first visit). Key: the search. */
+export const serverSearchStore = keyed<{ total: number; wire: WireDocs }>((q) => `/api/comprobantes/buscar?${new URLSearchParams({ q })}`);
 
 export interface RucIndex {
     /** null while the lists travel or if they failed: nothing is claimed about a RUC then. */

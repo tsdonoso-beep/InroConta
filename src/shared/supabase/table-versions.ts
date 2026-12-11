@@ -3,6 +3,8 @@
 // (the egress of the free plan, 10/11/2026). Asked at most every CHECK_MS per server instance and
 // shared by every read that watches tables (memoResult, GetDocuments).
 import 'server-only';
+import type { Result } from 'neverthrow';
+import { persisted } from '../cache/persist.ts';
 import { serviceClient } from './service.ts';
 
 export type TableVersions = Record<string, number>;
@@ -49,3 +51,13 @@ export function versionOf(versions: TableVersions | null, tables: readonly strin
 
 /** What memoResult needs to redo a read only when one of `tables` was written (or after VERSION_CAP_MS). */
 export const watching = (...tables: string[]) => ({ version: async () => versionOf(await tableVersions(), tables), capMs: VERSION_CAP_MS });
+
+/**
+ * The same, and what the read gave is also kept in Next's data cache under `name` and the version
+ * (persist.ts): a new server instance takes it from there instead of reading Supabase again. At
+ * most VERSION_CAP_MS, because the counters start again if the base restarts.
+ */
+export const watchingAs = (name: string, ...tables: string[]) => ({
+    ...watching(...tables),
+    persist: <T, E>(version: string, read: () => Promise<Result<T, E>>) => persisted(name, version, read, VERSION_CAP_MS / 1000),
+});

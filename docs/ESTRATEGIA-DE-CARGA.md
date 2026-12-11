@@ -7,6 +7,38 @@ Supabase cobra lo que **sale de Supabase** (hacia Vercel, los robots y las apps 
 que Vercel le manda al navegador. Por eso cada regla de abajo busca que una lectura llegue a la base
 una sola vez y después se sirva desde el navegador o la CDN.
 
+## Estado (02/12/2026, por la tarde)
+
+Hecho, y en qué se apartó del plan de abajo:
+
+- **Nivel 0:** el libro va por mes con huella (migración v2 020) y el navegador guarda cada mes en
+  IndexedDB. No hizo falta `/api/versiones`: `/api/comprobantes/meses` hace ese papel para el libro,
+  y las otras secciones usan su versión de tablas.
+- **La caché del servidor** es la caché de datos de Next en Vercel (`shared/cache/persist.ts`), no
+  la CDN con `?v=`: sobrevive al arranque en frío y la comparten las instancias, que era lo que
+  gastaba el egress. Detalle en `docs/app-web.md` («El libro por mes»).
+- **Nivel 1:** `_components/first-views.tsx`. Kardex (~5 MB) y Precios quedan fuera hasta tener una
+  lectura de «primera vista» propia.
+- **Nivel 2:** Legajo (`prefetchAll` de las carpetas de la página) y Buscar factura (las líneas de
+  la página visible).
+- **Nivel 3:** las listas llegan enteras en una lectura y se paginan en el navegador, así que las 3
+  páginas siguientes ya están; su detalle no se precarga.
+- **Búsqueda:** sin `pg_trgm` ni migración nueva. Si el navegador aún no tiene los meses, el servidor
+  pregunta a la base solo los meses que pueden coincidir y busca en ellos desde su caché
+  (`/api/comprobantes/buscar`). 0,3–0,9 s con la caché caliente; **en frío, una búsqueda amplia
+  (un importe en 9 meses) tardó 13 s**: la primera vez de cada mes tras un cambio de huella.
+- **Guía visual:** tokens, Montserrat y `src/shared/ui/` copiados de `D:\ui-guia`; todas las
+  pantallas pasadas a la escala tipográfica y los radios con nombre, y después a las piezas y reglas
+  de la guía tal como las dibuja `/dev/inroconta`: el `Sidebar` de la guía, el título con
+  Compras/Ventas a la derecha, `Notice` para los avisos, ECharts para las series por mes
+  (`_components/month-chart.tsx`, con un `onEvents` que falta llevar a la guía), `BarRow` en vez de
+  la dona, `FilterPill` donde había más de 4 opciones, KPI `compact` dentro de una tarjeta, iconos
+  lucide y «86 %» con espacio.
+
+Falta: la lectura de «primera vista» de Kardex y Precios; guardar el detalle de las carpetas en la
+caché de datos; acelerar `version_de_meses` (migración, la aplica él); las apps de escritorio con
+`?desde=`.
+
 ## 1. El orden de carga (lo decidió él)
 
 | Nivel | Cuándo                            | Qué se carga                                                                                                                                                    | Qué NO                                                           |

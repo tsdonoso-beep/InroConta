@@ -31,6 +31,43 @@ export function cabeceraDe(texto: string, p: Pendiente): boolean {
     }
 }
 
+/**
+ * La regla de la app (chunk `2.*.js`, `downloadPDF`, leído el 11/12/2026): la captura del recuadro
+ * (`#htmlData`) se pone en un A4 de 565,28 pt de ancho y, si pasa de 850 pt de alto, en vez de armar el PDF
+ * llama `DescargarArchivoPdfZip()` (el PDF del servidor, recortado). Se mide antes, con un margen.
+ */
+async function recuadroLargo(marco: Frame): Promise<boolean> {
+    return marco.evaluate(() => {
+        const r = document.querySelector('#htmlData')?.getBoundingClientRect();
+        return !!r && r.width > 0 && (r.height * 565.28) / r.width > 830;
+    });
+}
+
+/**
+ * `downloadPDF_v2` de la misma app: la misma captura del recuadro, repartida en varias páginas A4 con jsPDF
+ * (con la leyenda de SUNAT y el número completo). Ningún botón la usa; se llama en el componente del modal.
+ */
+async function bajarPdfVariasPaginas(marco: Frame): Promise<Archivo> {
+    const [d] = await Promise.all([
+        marco.page().waitForEvent('download', { timeout: 60000 }),
+        marco.evaluate(() => {
+            for (const el of Array.from(document.querySelectorAll('*'))) {
+                const c = (el as unknown as { __ngContext__?: unknown }).__ngContext__;
+                for (const x of Array.isArray(c) ? c : []) {
+                    if (x && typeof x.downloadPDF_v2 === 'function' && x.numCpe) {
+                        x.downloadPDF_v2(x.numRuc, x.codCpe, x.numSerie, x.numCpe);
+                        return;
+                    }
+                }
+            }
+            throw new Error('no está el componente con downloadPDF_v2 (¿cambió la app de SUNAT?)');
+        }),
+    ]);
+    const trozos: Buffer[] = [];
+    for await (const t of await d.createReadStream()) trozos.push(t as Buffer);
+    return { nombre: d.suggestedFilename(), datos: Buffer.concat(trozos), tipo: 'application/pdf' };
+}
+
 const RUTA_CABECERA = /api-cpe\.sunat\.gob\.pe\/v1\/contribuyente\/consultacpe\/comprobantes\/([^/?]+)$/;
 
 interface Hoja {
@@ -80,8 +117,14 @@ export class ArmadorPdf {
             await clicConsultar(h.marco);
             const r = await esperarResultado(h.marco, 20000, () => []);
             if (r.clase !== 'OK') throw new Error(`el recuadro no abrió (${r.clase}: ${r.textos.join(' | ').slice(0, 160)})`);
-            const pdf = await bajarPdf(h.marco);
-            if (pdf.datos.subarray(0, 4).toString('latin1') !== '%PDF') throw new Error(`el botón no dio un PDF (${pdf.datos.length} bytes)`);
+            // El botón solo arma el PDF si el recuadro cabe en una hoja A4; si no, baja el ZIP de /01 (el
+            // recortado). Para esos, la función de varias páginas de la misma app.
+            const largo = await recuadroLargo(h.marco);
+            const pdf = largo ? await bajarPdfVariasPaginas(h.marco) : await bajarPdf(h.marco);
+            if (pdf.datos.subarray(0, 4).toString('latin1') !== '%PDF') {
+                h.sana = false; // tras 2 descargas el modal responde «descarga duplicada»: pestaña nueva
+                throw new Error(`el botón no dio un PDF (${pdf.datos.length} bytes${largo ? ', varias páginas' : ''})`);
+            }
             if (!(await cerrarModal(h.marco))) h.sana = false;
             this.hechos++;
             const nombre = `${p.proveedorRuc}-${p.tipoComprobante}-${p.serie.toUpperCase()}-${Number(p.numero)}.pdf`;

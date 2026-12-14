@@ -221,6 +221,12 @@ dijo que no existe. No se vuelve a pedir salvo con `REINTENTAR_NO_EXISTE=1`.
   `pdf-faltantes.jsonl`. Los ya guardados con el número cortado se rehacen con
   `pnpm cpe:pdf-recortados` (reemplaza el mismo archivo de Drive y lo marca con
   `appProperties.recuadro=1` para no repetirlo).
+- **El botón solo arma el PDF si el recuadro cabe en una hoja A4** (11/12/2026,
+  leído en el código de la app): si la captura pasa de 850 pt de alto (p. ej.
+  14 ítems) baja el ZIP de `/01`, el recortado, y tras 2 descargas en el mismo
+  modal responde «descarga duplicada». Para esos, `api/pdf-recuadro.mts` mide el
+  recuadro antes y llama a `downloadPDF_v2` de la misma app (la misma captura
+  en varias páginas, a menor resolución; ningún botón la usa).
 - La lista masiva por rango de fechas (`…/comprobantes/{ruc}-{tipo}-2?fecEmisionIni=…`)
   responde 404 con los parámetros probados. No hace falta hoy.
 

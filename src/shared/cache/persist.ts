@@ -17,7 +17,8 @@ const MAX_BYTES = 1.9 * 1024 * 1024;
 /** Name + version whose answer was too big: not offered to the cache again in this instance. */
 const tooBig = new Set<string>();
 
-const BUILD = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local';
+/** The code that shapes the data (next.config.ts), not the deploy: a change of screens keeps what was read. */
+const BUILD = process.env.DATA_CODE ?? 'local';
 
 /**
  * `read()` kept under `name` + `version`. `revalidateS`: false = for good (a version that is a

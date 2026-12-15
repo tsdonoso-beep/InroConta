@@ -1,2 +1,2 @@
-/** The deploy, in every month's version: a new build may change the wire. */
-export const BUILD = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'local';
+/** The code that shapes the data (next.config.ts), in every month's version: when it changes, the wire may too. */
+export const BUILD = process.env.DATA_CODE ?? 'local';

@@ -187,7 +187,8 @@ frío, y cada instancia nueva releía el libro entero. Ahora el libro viaja **po
   instancias y que sobrevive al arranque en frío: un mes bajo su huella (para siempre), las demás
   lecturas bajo su versión de tablas (`watchingAs(nombre, ...tablas)`, como mucho 2 h). Se guarda
   en gzip+base64; lo que pase de 1,9 MB comprimido no se guarda (Vercel corta en 2 MB) y se lee
-  como antes. Un error nunca se guarda. Medido el 02/12 en local: tras reiniciar el servidor, todo
+  como antes. Lo guardado vale hasta que cambie el código que arma los datos (`DATA_CODE`,
+  `next.config.ts`), no en cada despliegue. Un error nunca se guarda. Medido el 02/12 en local: tras reiniciar el servidor, todo
   sale de esa caché en 10–80 ms sin leer el libro de Supabase.
 - Las huellas se sirven al instante con la última respuesta y se refrescan detrás
   (`version_de_meses` tarda 2–8 s y una vez pasó el límite de 8 s de PostgREST).

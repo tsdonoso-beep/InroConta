@@ -1,7 +1,7 @@
 // The fingerprint of each month of the book (version_de_meses, migration v2 020), ~2 KB: the
 // browser keeps every month it has under its fingerprint and asks only the months that changed
-// (docs/ESTRATEGIA-DE-CARGA.md). The build goes into each one, because a new deploy may change
-// what a month looks like on the wire.
+// (docs/ESTRATEGIA-DE-CARGA.md). The data code goes into each one (build.ts), because
+// changing it may change what a month looks like on the wire.
 import { NextResponse } from 'next/server';
 import { getMonthVersions } from '../../../../modules/comprobantes/composition.ts';
 import { currentUser } from '../../../../shared/auth/session.ts';

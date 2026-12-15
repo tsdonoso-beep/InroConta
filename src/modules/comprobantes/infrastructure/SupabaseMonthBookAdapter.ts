@@ -35,7 +35,10 @@ export class SupabaseMonthBookAdapter implements MonthBookPort {
         this.versions = memoResult(
             async () => {
                 try {
-                    const { data, error } = await serviceClient().rpc('version_de_meses', { p_empresa_ruc: companyRuc });
+                    const ask = () => serviceClient().rpc('version_de_meses', { p_empresa_ruc: companyRuc });
+                    let { data, error } = await ask();
+                    // With the base's memory cold it goes over the 8 s limit; asked again, it takes 2-4 s (15/12/2026).
+                    if (error?.code === '57014') ({ data, error } = await ask());
                     if (error) throw Object.assign(new Error(error.message), { code: error.code });
                     return ok(data as MonthVersions);
                 } catch (e) {

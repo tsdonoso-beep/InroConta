@@ -6,7 +6,7 @@
 // month picks it, a second click lets it go: the screen filters by it.
 import { useMemo } from 'react';
 import { Chart, type ChartOption } from '../../../shared/ui/chart/chart.tsx';
-import { monthLabel } from '../../../shared/ui/format.ts';
+import { bareFigure, monthLabel } from '../../../shared/ui/format.ts';
 
 export interface MonthSeries {
     name: string;
@@ -17,6 +17,8 @@ export interface MonthSeries {
 
 const AXIS = { color: 'var(--color-ink-2)' };
 const HEIGHT = '13.125rem';
+/** With more months than a year, «S/ 5.5 M» is wider than its bar: only the figure goes on top. */
+const ROOMY = 12;
 
 export function MonthChart({
     months,
@@ -41,6 +43,8 @@ export function MonthChart({
 }) {
     const option = useMemo<ChartOption>(() => {
         const totals = months.map((_, i) => series.reduce((a, s) => a + s.values[i], 0));
+        const max = Math.max(0, ...totals.map(Math.abs));
+        const figure = (n: number) => (months.length > ROOMY ? bareFigure(n, max) : short(n));
         const faded = (i: number) => lit.length > 0 && !lit.includes(months[i]);
         return {
             // Nothing moves when the data arrives (the guide's principle 4): no growing bars.
@@ -54,7 +58,11 @@ export function MonthChart({
                 axisTick: { show: false },
                 axisLabel: AXIS,
             },
-            yAxis: { type: 'value', axisLabel: { ...AXIS, formatter: (n: number) => short(n) }, splitLine: { lineStyle: { color: 'var(--color-divider)' } } },
+            yAxis: {
+                type: 'value',
+                axisLabel: { ...AXIS, formatter: (n: number) => (n === 0 ? '0' : short(n)) },
+                splitLine: { lineStyle: { color: 'var(--color-divider)' } },
+            },
             series: series.map((s, si) => ({
                 name: s.name,
                 type: 'bar',
@@ -78,7 +86,7 @@ export function MonthChart({
                               color: 'var(--color-ink-2)',
                               fontSize: 11,
                               fontWeight: 600,
-                              formatter: (p: { dataIndex: number }) => short(totals[p.dataIndex]),
+                              formatter: (p: { dataIndex: number }) => figure(totals[p.dataIndex]),
                           }
                         : undefined,
                 labelLayout: { hideOverlap: true },

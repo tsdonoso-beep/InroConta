@@ -16,6 +16,16 @@ export function money(n: number, currency = 'PEN', short = false): string {
     return `${sign}${s} ${int.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${dec}`;
 }
 
+/**
+ * The figure alone, in the unit the largest of its group asks for («5.5» for 5.5 M, «444» for 444 mil):
+ * for a chart with many bars, where the axis already says the currency and the unit.
+ */
+export function bareFigure(n: number, max: number): string {
+    if (Math.abs(max) < 1e6) return String(Math.round(Math.abs(max) >= 1e4 ? n / 1e3 : n));
+    if (n !== 0 && Math.abs(n) < 5e4) return '<0.1';
+    return (n / 1e6).toFixed(1);
+}
+
 export const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 export const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : 0);

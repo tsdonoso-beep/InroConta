@@ -5,18 +5,31 @@ import ReactEChartsCore from 'echarts-for-react/lib/core';
 import * as echarts from 'echarts/core';
 import { BarChart, LineChart } from 'echarts/charts';
 import { DataZoomComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent } from 'echarts/components';
+import { LabelLayout } from 'echarts/features';
 import { SVGRenderer } from 'echarts/renderers';
 import { resolveCssColor, resolveTokensDeep } from './resolve-css-color.ts';
 import type { ChartOption } from './chart-option.ts';
 
 /**
- * SOLO SE REGISTRA LO QUE DIBUJAMOS: barras, líneas, la cuadrícula, el tooltip, la leyenda, la línea marcada y el zoom.
+ * SOLO SE REGISTRA LO QUE DIBUJAMOS: barras, líneas, la cuadrícula, el tooltip, la leyenda, la línea marcada, el zoom y
+ * `LabelLayout` (sin él, `labelLayout: { hideOverlap: true }` no hace nada y las cifras se enciman).
  * Todo ECharts pesa ~1 MB; esto es una fracción, y un tipo nuevo de gráfico es una línea aquí.
  *
  * EL RENDERIZADOR SVG Y NO EL DE CANVAS, y no es gusto: un PDF o una exportación toma los gráficos del DOM como `<svg>`,
  * así que uno de canvas dejaría el documento sin él.
  */
-echarts.use([BarChart, LineChart, DataZoomComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent, SVGRenderer]);
+echarts.use([
+    BarChart,
+    LineChart,
+    DataZoomComponent,
+    GridComponent,
+    LegendComponent,
+    MarkAreaComponent,
+    MarkLineComponent,
+    TooltipComponent,
+    LabelLayout,
+    SVGRenderer,
+]);
 
 export interface EChartProps {
     option: ChartOption;

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { currentUser } from '../../shared/auth/session.ts';
+import { currentUser, ssoEnabled } from '../../shared/auth/session.ts';
 import { Notice } from '../../shared/ui/bits.tsx';
 import { CARD } from '../../shared/ui/card.tsx';
 import { CuboRombos } from '../../shared/ui/marca.tsx';
@@ -10,12 +10,12 @@ export const dynamic = 'force-dynamic';
 
 const REASONS: Record<string, string> = {
     denied: 'Tu cuenta no tiene acceso. Pide a Contabilidad que te dé acceso a INROCONTA.',
-    unverified: 'Google no confirmó el correo de esa cuenta.',
+    unverified: 'No se pudo confirmar el correo de esa cuenta.',
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; salio?: string }> }) {
     if (await currentUser()) redirect('/');
-    const { error } = await searchParams;
+    const { error, salio } = await searchParams;
     const reason = error ? (REASONS[error] ?? 'No se pudo iniciar sesión. Vuelve a intentarlo.') : null;
 
     return (
@@ -32,7 +32,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
                         {reason}
                     </Notice>
                 )}
-                <SignInButton />
+                {/* Straight in with the company account, except after an error or right after «Salir» (it would sign in again). */}
+                <SignInButton sso={ssoEnabled} auto={ssoEnabled && !error && !salio} />
                 <p className="text-small text-ink-2">Solo cuentas @inroprin.com</p>
             </div>
         </main>

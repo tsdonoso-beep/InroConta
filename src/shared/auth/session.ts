@@ -1,6 +1,6 @@
-// Sign-in with Google (next-auth v4). Only accounts of the inroprin.com Workspace allowed by
-// access.ts get a session; everybody else is sent back to /login with the reason. Google only says
-// who the person is: the app never calls Google on their behalf (Drive and Sheets go with the
+// Sign-in (next-auth v4) with the company account shared with the other apps (sso.ts) or with Google.
+// Only accounts of the inroprin.com Workspace allowed by access.ts get a session; everybody else is
+// sent back to /login with the reason. The provider only says who the person is: the app never calls Google on their behalf (Drive and Sheets go with the
 // service account), so there is no Google token to keep or renew, only our signed cookie.
 //
 // Needs GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (an OAuth client of type «Web application» with
@@ -12,9 +12,16 @@ import GoogleProvider from 'next-auth/providers/google';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { ALLOWED_DOMAIN, allowedUser, type AppUser } from './access.ts';
+import { identityProblem, ssoProvider } from './sso.ts';
+
+const sso = ssoProvider(process.env);
+
+/** Is the company account on? The login page then goes straight to it. */
+export const ssoEnabled = sso !== null;
 
 export const authOptions: NextAuthOptions = {
     providers: [
+        ...(sso ? [sso] : []),
         GoogleProvider({
             clientId: process.env.GOOGLE_CLIENT_ID ?? '',
             clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '',
@@ -27,12 +34,12 @@ export const authOptions: NextAuthOptions = {
     session: { strategy: 'jwt', maxAge: 30 * 24 * 60 * 60 },
     pages: { signIn: '/login', error: '/login' },
     callbacks: {
-        async signIn({ profile }) {
+        async signIn({ account, profile }) {
             const p = profile as { email?: string; email_verified?: boolean; hd?: string } | undefined;
-            if (!p?.email_verified) return '/login?error=unverified';
             // hd is the Workspace the account belongs to: Google's own word, not the email's ending.
-            if (p.hd !== ALLOWED_DOMAIN) return '/login?error=denied';
-            return (await allowedUser(p.email)) ? true : '/login?error=denied';
+            const problem = identityProblem(account?.provider, p, ALLOWED_DOMAIN);
+            if (problem) return `/login?error=${problem}`;
+            return (await allowedUser(p?.email)) ? true : '/login?error=denied';
         },
     },
 };
@@ -55,7 +62,7 @@ export const currentUser = cache(async (): Promise<AppUser | null> => {
 /** The Google session, read once per request (currentUser and currentProfile share it). */
 const sessionOf = cache(() => getServerSession(authOptions));
 
-/** What Google says of the person, for the menu: name and profile photo (null on a laptop with DEV_USER_EMAIL). */
+/** What the sign-in says of the person, for the menu: name and profile photo (null on a laptop with DEV_USER_EMAIL). */
 export const currentProfile = cache(async (): Promise<{ name: string | null; image: string | null }> => {
     if (devUser()) return { name: null, image: null };
     const session = await sessionOf();

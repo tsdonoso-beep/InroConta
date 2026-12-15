@@ -221,7 +221,8 @@ del mes).
 
 ## Quién entra
 
-Con Google, solo cuentas del Workspace `inroprin.com` (claim `hd`) con una fila activa en la tabla
+Con la cuenta de la empresa (login único, abajo) o con Google, solo cuentas `inroprin.com` con una
+fila activa en la tabla
 **`usuario_inroconta`** de la base v2 (`docs/database/v2/013_usuario_inroconta.sql`). Se da o quita
 acceso en Supabase → Table Editor → `usuario_inroconta` (o con SQL); apagar `activo` o borrar la
 fila cierra la puerta en un minuto. La sesión dura 30 días y se renueva sola una vez al día
@@ -236,14 +237,15 @@ on conflict (correo) do update set activo = true, rol = excluded.rol returning *
 
 En `.env.local` para la laptop, y en Vercel → Settings → Environment Variables:
 
-| Variable                                   | Para qué                                                                                        |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`   | La base v2 (docs/database/v2/), con la llave secreta: solo el servidor la usa                   |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | El cliente OAuth del login (abajo)                                                              |
-| `NEXTAUTH_SECRET`                          | Firma la sesión: `openssl rand -base64 32`                                                      |
-| `NEXTAUTH_URL`                             | La URL pública de la app (en local, `http://localhost:3000`)                                    |
-| `DEV_USER_EMAIL`                           | Solo en la laptop (`dev` o `start`, nunca en Vercel): entra como ese usuario sin Google         |
-| `APPS_DATOS_TOKENS`                        | Los tokens de las apps de escritorio para `/api/apps/<codigo>/datos/…` (abajo), solo su SHA-256 |
+| Variable                                       | Para qué                                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`       | La base v2 (docs/database/v2/), con la llave secreta: solo el servidor la usa                   |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`     | El cliente OAuth del login (abajo)                                                              |
+| `INROPRIN_CLIENT_ID`, `INROPRIN_CLIENT_SECRET` | El login único (abajo). Sin ellas se entra solo con Google                                      |
+| `NEXTAUTH_SECRET`                              | Firma la sesión: `openssl rand -base64 32`                                                      |
+| `NEXTAUTH_URL`                                 | La URL pública de la app (en local, `http://localhost:3000`)                                    |
+| `DEV_USER_EMAIL`                               | Solo en la laptop (`dev` o `start`, nunca en Vercel): entra como ese usuario sin Google         |
+| `APPS_DATOS_TOKENS`                            | Los tokens de las apps de escritorio para `/api/apps/<codigo>/datos/…` (abajo), solo su SHA-256 |
 
 ## Los datos de las apps de escritorio (Carga CONCAR)
 
@@ -270,6 +272,22 @@ Dar un token: `pnpm apps:token carga-concar` imprime el token (va al `.env` de c
 `INROCONTA_TOKEN`, junto con `INROCONTA_URL`) y la entrada `carga-concar=<sha256>` que se agrega a
 `APPS_DATOS_TOKENS` en Vercel (varias separadas por coma: así se cambia uno sin cortar a los demás).
 Quitar la entrada y volver a desplegar lo revoca.
+
+## El login único (una vez)
+
+Quien ya entró a apps.inroprin.com entra aquí sin volver a loguearse, igual que en Planer. El que
+responde es el servidor OAuth 2.1 de Supabase Auth de la base v2, y la página que aprueba es
+`/oauth/consent` de InroApps: si InroApps no está en línea, se entra con el botón de Google. El
+login va solo a la cuenta de la empresa, salvo tras un error o tras «Salir»
+(`src/shared/auth/sso.ts`, `src/app/login/`).
+
+Supabase → Authentication → OAuth Apps → registrar una app:
+
+- Nombre: Inroconta. Cliente **confidencial**, con `client_secret_basic`.
+- Redirect URI: `<URL>/api/auth/callback/inroprin` (una por cada dirección de la app).
+- El ID y el secreto van en `INROPRIN_CLIENT_ID` e `INROPRIN_CLIENT_SECRET`, y se vuelve a desplegar.
+
+«Salir» cierra la sesión de Inroconta, no la de las demás apps.
 
 ## El cliente OAuth de Google (una vez)
 

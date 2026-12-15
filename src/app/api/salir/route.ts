@@ -26,6 +26,7 @@ export async function POST(request: Request) {
     // only replaced by one that is also Secure (a plain delete would leave it alive on HTTPS).
     for (const name of [...SESSION_COOKIES, ...chunks])
         jar.set(name, '', { maxAge: 0, path: '/', httpOnly: true, sameSite: 'lax', secure: name.startsWith('__') });
-    // 303: the browser follows a form POST with a GET to /login.
-    return NextResponse.redirect(new URL('/login', request.url), 303);
+    // 303: the browser follows a form POST with a GET to /login. ?salio: that page must not
+    // sign in again by itself with the company account, whose session is still open.
+    return NextResponse.redirect(new URL('/login?salio=1', request.url), 303);
 }

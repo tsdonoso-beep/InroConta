@@ -7,7 +7,7 @@
 // It lives in the module (not in a component), so it survives navigations. Revalidates when the
 // tab comes back after REVALIDATE_MS (stale-while-revalidate + revalidate-on-focus).
 import { useSyncExternalStore } from 'react';
-import { decodeDocs, type DocsSnapshot, type WireDocs } from '../../../modules/comprobantes/application/views.ts';
+import { decodeDocs, limaDay, type Doc, type DocsSnapshot, type WireDocs } from '../../../modules/comprobantes/application/views.ts';
 import { borrarCajon, cajones, guardarCajon, type Cajon } from '../_lib/cajones.ts';
 import { DOCS_URL } from './docs-url.ts';
 
@@ -15,13 +15,18 @@ const REVALIDATE_MS = 5 * 60 * 1000;
 const PREFIX = 'libro:';
 /** Months asked at once: more slow each other down in the base. */
 const AT_ONCE = 3;
+/** Kept once every month arrived: a tab closed halfway must not come back showing part of the book as all of it. */
+const WHOLE = 'libro-completo';
 
 interface State {
     snapshot: DocsSnapshot | null;
+    /** Every document of the current year, while the older months still travel (Resumen opens on it). */
+    year: { year: string; docs: Doc[] } | null;
     error: string | null;
 }
 
-let state: State = { snapshot: null, error: null };
+const EMPTY: State = { snapshot: null, year: null, error: null };
+let state: State = EMPTY;
 let checkedAt = 0;
 let inFlight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
@@ -43,8 +48,20 @@ function publish() {
             readAt: all.reduce((t, [, m]) => (m.snapshot.readAt > t ? m.snapshot.readAt : t), ''),
             version: all.map(([k, m]) => `${k}:${m.version}`).join('|'),
         },
+        year: null,
         error: null,
     });
+}
+
+/** Whether the whole book is in this tab. */
+export const hasDocs = () => state.snapshot !== null;
+
+/** The current year on its own, once none of its months is still to come. */
+function publishYear(pending: Set<string>) {
+    const year = limaDay().slice(0, 4);
+    if (state.snapshot || state.year || [...pending].some((m) => m.startsWith(year))) return;
+    const docs = [...months.entries()].filter(([m]) => m.startsWith(year)).flatMap(([, m]) => m.snapshot.docs);
+    if (docs.length) set({ ...state, year: { year, docs } });
 }
 
 async function getJson<T>(url: string): Promise<T> {
@@ -73,7 +90,7 @@ export function loadDocs(): Promise<void> {
             if (!months.size) {
                 const kept = await cajones<WireDocs>(PREFIX);
                 for (const c of kept) months.set(c.key.slice(PREFIX.length), { version: c.version, snapshot: decodeDocs(c.data) });
-                if (kept.length) publish();
+                if (kept.length && (await cajones(WHOLE)).length) publish();
             }
             const { months: versions } = await getJson<{ months: Record<string, string> }>(DOCS_URL);
             checkedAt = Date.now();
@@ -88,17 +105,22 @@ export function loadDocs(): Promise<void> {
             const stale = Object.keys(versions)
                 .filter((m) => months.get(m)?.version !== versions[m])
                 .sort((a, b) => b.localeCompare(a));
+            const pending = new Set(stale);
+            publishYear(pending);
             await pool(stale, AT_ONCE, async (m) => {
                 const body = await getJson<{ version: string; wire: WireDocs }>(`/api/comprobantes/mes/${m}?v=${encodeURIComponent(versions[m])}`);
                 months.set(m, { version: body.version, snapshot: decodeDocs(body.wire) });
                 const cajon: Cajon<WireDocs> = { key: PREFIX + m, version: body.version, data: body.wire };
                 void guardarCajon(cajon);
                 changed = true;
+                pending.delete(m);
+                publishYear(pending);
             });
             if (changed || !state.snapshot) publish();
+            void guardarCajon({ key: WHOLE, version: '1', data: true });
         } catch (e) {
             console.error('[docs] reading the documents failed', e);
-            if (!state.snapshot) set({ snapshot: null, error: e instanceof Error ? e.message : 'No se pudo conectar con el servidor.' });
+            if (!state.snapshot) set({ ...EMPTY, error: e instanceof Error ? e.message : 'No se pudo conectar con el servidor.' });
         } finally {
             inFlight = null;
         }
@@ -118,8 +140,6 @@ function subscribe(listener: () => void) {
         document.removeEventListener('visibilitychange', onVisible);
     };
 }
-
-const EMPTY: State = { snapshot: null, error: null };
 
 /** The documents (null while the first read travels) and the error, if the first read failed. */
 export function useDocs(): State {

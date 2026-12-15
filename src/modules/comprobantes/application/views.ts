@@ -20,6 +20,7 @@ export {
     type Kpis,
     type MonthBar,
 } from '../domain/policies/summary.ts';
+export { coverKey, currentYear, hasOtherCurrencies, limaDay, viewOf, type Cover, type CoverView } from '../domain/policies/cover.ts';
 export { decodeDocs, encodeDocs, type WireDocs } from './wire.ts';
 export type { Product, ProductList } from '../domain/policies/products.ts';
 export type { DocumentLine, DocumentLines } from '../domain/policies/document-lines.ts';

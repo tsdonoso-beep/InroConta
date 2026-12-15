@@ -2,8 +2,9 @@
 
 // Resumen: the KPIs, the bars by month and the rows by type. The port of the «resumen»
 // section of the Apps Script view. Everything is drawn at once; only the numbers wait for the
-// documents (read once per tab, docs-store.ts).
-import { kindSlices, monthBars } from '../../../modules/comprobantes/application/views.ts';
+// documents (read once per tab, docs-store.ts), and on a first visit for less: the cover
+// (cover-store.ts) gives the figures of the year while they travel.
+import { currentYear } from '../../../modules/comprobantes/application/views.ts';
 import { Card } from '../../../shared/ui/card.tsx';
 import { KindBars, KindBarsGap, MonthBars, MonthBarsGap } from '../_comprobantes/charts.tsx';
 import { FilterBar } from '../_comprobantes/filters.tsx';
@@ -13,8 +14,8 @@ import { useSunatView } from '../_comprobantes/use-sunat-view.ts';
 import { SscoWarning } from '../_ruc/ssco-warning.tsx';
 
 export function ResumenView() {
-    const v = useSunatView();
-    const { k, cur, buying, months, ready } = v;
+    const v = useSunatView({ cover: true });
+    const { k, view, cur, buying } = v;
     return (
         <>
             <PageHeader title="Resumen" origin />
@@ -30,20 +31,14 @@ export function ResumenView() {
             </KpiGrid>
             <div className="grid gap-3.5 lg:grid-cols-[1.55fr_1fr]">
                 <Card title={`${buying ? 'Compras' : 'Ventas'} por mes`} note="clic en un mes para filtrar · notas de crédito restadas">
-                    {ready ? (
-                        <MonthBars
-                            bars={monthBars(v.all, months)}
-                            lit={v.lit}
-                            currency={cur}
-                            buying={buying}
-                            onPick={(m) => v.set({ period: m ? `m${m}` : '' })}
-                        />
+                    {view ? (
+                        <MonthBars bars={view.bars} lit={v.lit} currency={cur} buying={buying} onPick={(m) => v.set({ period: m ? `m${m}` : currentYear() })} />
                     ) : (
                         <MonthBarsGap />
                     )}
                 </Card>
                 <Card title="Por tipo de comprobante" note="monto sin signo">
-                    {ready ? <KindBars slices={kindSlices(v.shown)} currency={cur} /> : <KindBarsGap />}
+                    {view ? <KindBars slices={view.slices} currency={cur} /> : <KindBarsGap />}
                 </Card>
             </div>
         </>

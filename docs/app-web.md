@@ -179,6 +179,11 @@ frío, y cada instancia nueva releía el libro entero. Ahora el libro viaja **po
 - El navegador guarda cada mes en IndexedDB con su huella (`_lib/cajones.ts`, `docs-store.ts`):
   lo que ya tiene se pinta al instante, aunque se haya cerrado la pestaña, y solo viajan los meses
   cuya huella cambió.
+- **La portada del Resumen (15/12/2026).** El Resumen abre en el año actual (`?per=todo` = todo el
+  período) y no espera el libro: `/api/comprobantes/portada` (~10 KB, `domain/policies/cover.ts`) trae
+  sus cifras ya calculadas, con la hora en que se armaron, y el detalle las reemplaza al llegar. Se
+  arma **una vez al día**: la pide el primer navegador que ya bajó todos los meses, así que salen de
+  la caché y no se vuelve a leer la base. Sin portada, se pinta en cuanto llegan los meses del año.
 - El detalle de un comprobante (`/api/comprobantes/lineas?…&mes=`) lee solo su mes.
 - Precios (`/api/comprobantes/productos`) arma los productos leyendo los meses uno a uno, cada
   uno de la caché de datos; se guarda bajo el md5 de todas las huellas.

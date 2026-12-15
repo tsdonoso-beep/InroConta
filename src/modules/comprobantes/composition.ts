@@ -9,11 +9,13 @@
 // instance does not read it from Supabase again.
 import 'server-only';
 import { createHash } from 'node:crypto';
-import { err, ok } from 'neverthrow';
+import { err, ok, type Result } from 'neverthrow';
 import { persisted } from '../../shared/cache/persist.ts';
 import { COMPANY_RUC } from '../../shared/config/company.ts';
 import { GetMonthDocs } from './application/use-cases/GetMonthDocs.ts';
 import { GetSalesTax } from './application/use-cases/GetSalesTax.ts';
+import { coverOf, limaDay, type Cover } from './domain/policies/cover.ts';
+import type { ComprobantesError } from './domain/errors.ts';
 import { searchDocs } from './domain/policies/search.ts';
 import type { Doc } from './domain/entities/Doc.ts';
 import { SupabaseDocSearchAdapter } from './infrastructure/SupabaseDocSearchAdapter.ts';
@@ -35,6 +37,38 @@ export async function getMonthDocs(month: string) {
     if (versions.isErr()) return err(versions.error);
     const version = versions.value[month];
     return version ? persisted('libro-mes', `${month}:${version}`, () => months.month(month), false) : months.month(month);
+}
+
+/** Days back a cover is still worth showing (a long weekend). */
+const COVER_DAYS = 7;
+const DAY_S = 24 * 60 * 60;
+
+const coverOn = (day: string, make: () => Promise<Result<Cover, ComprobantesError>>) => persisted('portada', day, make, COVER_DAYS * DAY_S);
+
+/** The newest cover kept (domain/policies/cover.ts), or null. It never reads the base. */
+export async function getCover(): Promise<Cover | null> {
+    const days = Array.from({ length: COVER_DAYS }, (_, i) => limaDay(new Date(Date.now() - i * DAY_S * 1000)));
+    // An error is never kept, so this only looks.
+    const kept = await Promise.all(days.map((d) => coverOn(d, async () => err({ kind: 'source-missing', message: 'Sin portada.' }))));
+    return kept.find((r) => r.isOk())?.unwrapOr(null as never) ?? null;
+}
+
+/**
+ * Makes today's cover, once a day: the browser asks for it when it already has every month, so they
+ * come from the data cache and the base is not read again.
+ */
+export function makeCover() {
+    return coverOn(limaDay(), async () => {
+        const versions = await months.versions();
+        if (versions.isErr()) return err(versions.error);
+        const docs: Doc[] = [];
+        for (const m of Object.keys(versions.value).sort().reverse()) {
+            const r = await getMonthDocs(m);
+            if (r.isErr()) return err(r.error);
+            docs.push(...r.value.snapshot.docs);
+        }
+        return ok(coverOf(docs));
+    });
 }
 
 /** Everything bought, with its price month by month (Precios). */

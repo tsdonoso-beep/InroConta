@@ -7,7 +7,7 @@ import { normalizarClavePrivada, correoDeServicio, carpeta } from '../../../src/
 import { leerZip } from '../../../src/shared/lib/sunat/zip.ts';
 import { leerComprobanteXml, documentoPrincipal } from '../../../src/shared/lib/sunat/cpe-xml.ts';
 import { origenDe, periodoDe } from '../../../src/shared/lib/sunat/cpe-importacion.ts';
-import { RUC, CARPETA_DRIVE } from './config.mts';
+import { RUC, CARPETA_DRIVE, COMPANY_FOLDER } from './config.mts';
 import { dormir, type Bitacora } from './bitacora.mts';
 import type { Confirmado } from './guardar.mts';
 import { crearSubidor } from './cache-drive.mts';
@@ -91,7 +91,10 @@ function carpetaDe(origen: 'RECIBIDO' | 'EMITIDO' | 'OTRO', periodo: string | nu
     const k = `${sub}/${mes}`;
     let pr = carpetas.get(k);
     if (!pr) {
-        pr = (async () => carpeta(drive(), mes, await carpeta(drive(), sub, CARPETA_DRIVE)))();
+        pr = (async () => {
+            const root = COMPANY_FOLDER ? await carpeta(drive(), COMPANY_FOLDER, CARPETA_DRIVE) : CARPETA_DRIVE;
+            return carpeta(drive(), mes, await carpeta(drive(), sub, root));
+        })();
         pr.catch(() => carpetas.delete(k));
         carpetas.set(k, pr);
     }

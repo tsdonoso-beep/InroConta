@@ -48,6 +48,10 @@ export function claveDesdeTexto(bruto: string): string {
 cargarClaveDeArchivo();
 
 export const RUC = process.env.SUNAT_RUC?.trim() || '20512201611';
+/** Whose folder the XML and PDF go to: INROPRIN's stay at the root, where they always were. */
+export const COMPANY_FOLDER: string | null = RUC === '20512201611' ? null : RUC === '20557777645' ? 'INROPLAS' : RUC;
+/** Which side to download: purchases (by default) or our own sales (ORIGEN=EMITIDO). */
+export const ORIGEN = texto('ORIGEN', 'RECIBIDO').toUpperCase() === 'EMITIDO' ? 'EMITIDO' : 'RECIBIDO';
 
 /** Usuario y clave de SOL; el usuario sin el RUC delante. */
 export function credencialesSol(): { usuario: string; clave: string } {

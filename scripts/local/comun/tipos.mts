@@ -8,6 +8,8 @@ export interface Pendiente {
     numero: string;
     fechaEmision: string | null;
     periodo: string | null;
+    /** EMITIDO = a sale of ours; without it, RECIBIDO. SUNAT's API asks for each with its own suffix. */
+    origen?: 'RECIBIDO' | 'EMITIDO';
 }
 
 /** Identidad de un comprobante para comparar: serie en mayúsculas, número sin ceros a la izquierda. */
@@ -79,7 +81,8 @@ export function decidir(
 }
 
 /** El «id» con que api-cpe nombra un comprobante recibido: RUC emisor-tipo-serie-número-2 (2 = recibido). */
-export function idApi(p: Pick<Pendiente, 'proveedorRuc' | 'tipoComprobante' | 'serie' | 'numero'>, filtro = '2'): string {
+export function idApi(p: Pick<Pendiente, 'proveedorRuc' | 'tipoComprobante' | 'serie' | 'numero' | 'origen'>): string {
+    const filtro = p.origen === 'EMITIDO' ? '1' : '2';
     return `${p.proveedorRuc}-${p.tipoComprobante}-${p.serie.toUpperCase()}-${Number(p.numero)}-${filtro}`;
 }
 

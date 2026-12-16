@@ -5,7 +5,7 @@
 // and does not expire, so there is no session to renew.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { pedir, RUC, PERIODOS, MAS_RECIENTE_PRIMERO, RUCS, SERIES, TIPOS } from './config.mts';
+import { pedir, ORIGEN, RUC, PERIODOS, MAS_RECIENTE_PRIMERO, RUCS, SERIES, TIPOS } from './config.mts';
 import { dormir, type Bitacora } from './bitacora.mts';
 import { clave, type Pendiente } from './tipos.mts';
 
@@ -70,6 +70,7 @@ function porFecha<T extends { id: string; fecha_emision: string | null }>(filas:
 /** A document as the queue reads it: with its issuer's name and its months in the Registro de Compras. */
 export type DocToDownload = {
     id: string;
+    origen: 'RECIBIDO' | 'EMITIDO';
     emisor_ruc: string;
     tipo: string;
     serie: string;
@@ -82,21 +83,21 @@ export type DocToDownload = {
     registro_compras: Array<{ periodo: number; total: number | null; ultima_vez: string }> | null;
 };
 const DOC_TO_DOWNLOAD =
-    'id, emisor_ruc, tipo, serie, numero, fecha_emision, periodo, moneda, emisor_nombre, emisor:emisor_ruc(razon_social), ' +
+    'id, origen, emisor_ruc, tipo, serie, numero, fecha_emision, periodo, moneda, emisor_nombre, emisor:emisor_ruc(razon_social), ' +
     'registro_compras(periodo, total, ultima_vez)';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Filter = (q: any) => any;
 
 /**
- * The company's RECIBIDO documents whose `xml_estado` is in `states` (the query, not paged).
+ * The company's documents of one side (ORIGEN) whose `xml_estado` is in `states` (the query, not paged).
  * `sirePeriods` filters by the Registro de Compras month, not by the issue date: a document
  * recorded late sits in another month than its date's.
  */
 function toDownloadQuery(states: string[], sirePeriods: string[], filter: Filter, select: string, opciones?: object) {
     const sel = sirePeriods.length ? select.replace('registro_compras(', 'registro_compras!inner(') : select;
     let q = filter(
-        base().from('comprobante').select(sel, opciones).eq('empresa_ruc', RUC).eq('origen', 'RECIBIDO').in('xml_estado', states).neq('emisor_ruc', '0'),
+        base().from('comprobante').select(sel, opciones).eq('empresa_ruc', RUC).eq('origen', ORIGEN).in('xml_estado', states).neq('emisor_ruc', '0'),
     );
     if (sirePeriods.length) q = q.in('registro_compras.periodo', sirePeriods);
     return q;
@@ -128,6 +129,7 @@ const toPending = (x: DocToDownload): Pendiente => ({
     numero: x.numero,
     fechaEmision: x.fecha_emision,
     periodo: sirePeriod(x),
+    origen: x.origen,
 });
 
 /** The run's filters (TIPOS, SERIES, RUCS). The series is already upper case (guardar_*). */
@@ -154,7 +156,9 @@ export async function pendientes(b: Bitacora): Promise<Pendiente[]> {
     // Notas de crédito/débito serie E: la API responde 404 a todas (sondeo del
     // 30/09/2026, 6/6), no porque no existan. Las sigue bajando «descargar XML»
     // por pantallas; aquí no se piden para no anotarlas como «no existe».
-    const final = lista.filter((p) => !(/^E/i.test(p.serie) && (p.tipoComprobante === '07' || p.tipoComprobante === '08')));
+    // Las notas EMITIDAS responden 404 en cualquier serie (15/12/2026): tampoco se piden.
+    const nota = (p: Pendiente) => p.tipoComprobante === '07' || p.tipoComprobante === '08';
+    const final = lista.filter((p) => !(nota(p) && (p.origen === 'EMITIDO' || /^E/i.test(p.serie))));
     if (!retry) {
         const { count } = await toDownloadQuery(['NO_EXISTE'], PERIODOS, runFilters, 'id, registro_compras(periodo)', {
             count: 'exact',

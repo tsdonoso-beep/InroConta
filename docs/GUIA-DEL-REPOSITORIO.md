@@ -328,6 +328,23 @@ que es la evidencia para diagnosticar cuando algo falla.
 - **Local:** `pnpm detracciones:reconocer`.
 - Detalle: **`docs/detracciones-spot.md`**.
 
+#### INROPLAS desde el SIRE — `pnpm inroplas:local` → `scripts/local/sire/load.mts`
+
+- **Qué hace:** pide al SIRE las compras (RCE) y las ventas (RVIE) de INROPLAS (RUC 20557777645) y las
+  guarda en la base v2. Sin `GUARDAR=1` corre en seco. Se puede repetir: lo que ya tiene XML conserva
+  los importes del XML. No publica nada.
+- **No usar `sire:local` (`sunat-diario.mts`) con ese RUC:** publicaría INROPLAS encima de la hoja COMPROBANTES SUNAT
+  de INROPRIN.
+- **Credencial:** `SUNAT_INROPLAS_CLIENT_ID`, `_CLIENT_SECRET`, `_USUARIO` y `_CLAVE` en `.env.local`.
+  La llave de API es de cada RUC: la de INROPRIN no sirve.
+- **Meses:** `PERIODOS=202611,202612`; sin eso, desde 202501. SUNAT frena (429) si se piden muchos
+  seguidos: el script espera y reintenta, y guarda cada archivo en `scripts/out/sire/` por el día.
+- **XML y PDF:** el mismo `cpe:local`, con `SUNAT_RUC=20557777645` (mismo usuario y clave de SOL);
+  para las ventas, además `ORIGEN=EMITIDO TIPOS=01,03 SERIES=todas`. Van a Drive en `INROPLAS/Recibidas|Emitidas`.
+- **Sin ítems:** las boletas `B001` y las notas emitidas, porque SUNAT no da su XML por esta vía.
+- **La hoja DETALLE lleva las dos empresas** (`comun/detalle.mts`), la publique el robot que la publique.
+- **SIDIGE no se usa** (decisión del 16/12/2026): tiene fechas y proveedores mal registrados.
+
 #### Otros scripts
 
 - `scripts/sire.mts`: prueba la cadena del SIRE **desde una máquina local**

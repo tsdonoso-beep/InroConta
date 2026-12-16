@@ -100,6 +100,7 @@ que es la evidencia para diagnosticar cuando algo falla.
 | 08:30         | **SUNAT CPE por API**                              | Baja XML y PDF de los **no-E001** directo de la API de SUNAT (mes anterior + actual, todos los pendientes)                                                |
 | 09:00         | **SUNAT padrón de RUC**                            | Consulta la condición de los RUC nuevos o vencidos                                                                                                        |
 | 09:30         | **SUNAT detracciones**                             | Baja las constancias de depósito de detracción pagadas en los últimos 10 días, las archiva en Drive y las cruza con las facturas                          |
+| 10:00         | **SUNAT INROPLAS**                                 | Compras y ventas de INROPLAS del SIRE (mes actual y anterior; los domingos, seis meses), su XML y PDF, y la hoja de detalle                               |
 | —             | _(a mano)_ consultar CPE individual                | Respaldo por pantallas, sin cron desde el 30/09/2026                                                                                                      |
 | —             | _(a mano)_ SUNAT detracciones (reconocimiento)     | Prueba del recorrido SPOT, sin guardar                                                                                                                    |
 
@@ -335,6 +336,8 @@ que es la evidencia para diagnosticar cuando algo falla.
   los importes del XML. No publica nada.
 - **No usar `sire:local` (`sunat-diario.mts`) con ese RUC:** publicaría INROPLAS encima de la hoja COMPROBANTES SUNAT
   de INROPRIN.
+- **Robot:** `sunat-inroplas.yml`, todos los días a las 10:00. Baja después el XML y el PDF y publica la hoja. Su bitácora del SIRE no se
+  sube como artefacto: lleva clientes e importes y el repositorio donde corre es público.
 - **Credencial:** `SUNAT_INROPLAS_CLIENT_ID`, `_CLIENT_SECRET`, `_USUARIO` y `_CLAVE` en `.env.local`.
   La llave de API es de cada RUC: la de INROPRIN no sirve.
 - **Meses:** `PERIODOS=202611,202612`; sin eso, desde 202501. SUNAT frena (429) si se piden muchos
@@ -361,18 +364,19 @@ que es la evidencia para diagnosticar cuando algo falla.
 
 _Settings → Secrets and variables → Actions_
 
-| Secreto                                       | Qué es                                                                                                                                  | Lo usan                             |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `SUPABASE_URL` / `PROJECT_URL`                | URL del proyecto Supabase (se aceptan los dos nombres)                                                                                  | todos                               |
-| `SUPABASE_ANON_KEY` / `ANON_KEY`              | Clave publicable de Supabase                                                                                                            | todos                               |
-| `ROBOT_CORREO` / `ROBOT_CLAVE`                | Usuario "robot" de la base; los scripts entran con él, así la bitácora dice quién escribió                                              | todos                               |
-| `SUNAT_RUC`                                   | RUC de la empresa (por omisión 20512201611)                                                                                             | descargar, extraer, individual      |
-| `SUNAT_INROPRIN_CLIENT_ID` / `_CLIENT_SECRET` | Credenciales de la **API** de SUNAT (SIRE)                                                                                              | diario (y descargar/extraer, el ID) |
-| `SUNAT_INROPRIN_USUARIO` / `_CLAVE`           | Usuario secundario de Clave SOL de la API                                                                                               | diario; respaldo de los demás       |
-| `SUNAT_SOL_USUARIO` / `SUNAT_SOL_CLAVE`       | Usuario secundario de Clave SOL **ampliado** (ve boletas y la consulta individual). Si falta, los scripts caen a los `SUNAT_INROPRIN_*` | descargar, extraer, individual      |
-| `SUNAT_DRIVE_FOLDER`                          | Carpeta de Drive donde se archivan XML/PDF (tiene valor por omisión en el código)                                                       | descargar, extraer, individual      |
-| `GOOGLE_SA_EMAIL` / `GOOGLE_SA_PRIVATE_KEY`   | Cuenta de servicio de Google (Drive y Sheets)                                                                                           | todos menos padrón                  |
-| `GOOGLE_DRIVE_FOLDER_ID`                      | Carpeta raíz donde se publican las hojas. Si falta, se guarda igual y solo se salta la hoja                                             | todos menos padrón                  |
+| Secreto                                                               | Qué es                                                                                                                                  | Lo usan                             |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `SUPABASE_URL` / `PROJECT_URL`                                        | URL del proyecto Supabase (se aceptan los dos nombres)                                                                                  | todos                               |
+| `SUPABASE_ANON_KEY` / `ANON_KEY`                                      | Clave publicable de Supabase                                                                                                            | todos                               |
+| `ROBOT_CORREO` / `ROBOT_CLAVE`                                        | Usuario "robot" de la base; los scripts entran con él, así la bitácora dice quién escribió                                              | todos                               |
+| `SUNAT_RUC`                                                           | RUC de la empresa (por omisión 20512201611)                                                                                             | descargar, extraer, individual      |
+| `SUNAT_INROPRIN_CLIENT_ID` / `_CLIENT_SECRET`                         | Credenciales de la **API** de SUNAT (SIRE)                                                                                              | diario (y descargar/extraer, el ID) |
+| `SUNAT_INROPRIN_USUARIO` / `_CLAVE`                                   | Usuario secundario de Clave SOL de la API                                                                                               | diario; respaldo de los demás       |
+| `SUNAT_INROPLAS_CLIENT_ID` / `_CLIENT_SECRET` / `_USUARIO` / `_CLAVE` | La llave del SIRE de INROPLAS (la de INROPRIN no sirve: es por RUC)                                                                     | INROPLAS                            |
+| `SUNAT_SOL_USUARIO` / `SUNAT_SOL_CLAVE`                               | Usuario secundario de Clave SOL **ampliado** (ve boletas y la consulta individual). Si falta, los scripts caen a los `SUNAT_INROPRIN_*` | descargar, extraer, individual      |
+| `SUNAT_DRIVE_FOLDER`                                                  | Carpeta de Drive donde se archivan XML/PDF (tiene valor por omisión en el código)                                                       | descargar, extraer, individual      |
+| `GOOGLE_SA_EMAIL` / `GOOGLE_SA_PRIVATE_KEY`                           | Cuenta de servicio de Google (Drive y Sheets)                                                                                           | todos menos padrón                  |
+| `GOOGLE_DRIVE_FOLDER_ID`                                              | Carpeta raíz donde se publican las hojas. Si falta, se guarda igual y solo se salta la hoja                                             | todos menos padrón                  |
 
 ### 5.2 Variables de entorno de Vercel
 

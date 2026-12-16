@@ -1,0 +1,118 @@
+# INROPLAS (RUC 20557777645) al día en «COMPROBANTES SUNAT - DETALLE»
+#
+# Tres pasos, los mismos que en local: el SIRE (compras y ventas) a la base,
+# el XML y el PDF de lo nuevo por la API de SUNAT, y la hoja. Los robots de
+# INROPRIN no miran INROPLAS; solo conservan sus filas cuando publican.
+#
+# La llave del SIRE es propia de este RUC (SUNAT_INROPLAS_*); para el XML
+# sirven el usuario y la clave de SOL de siempre (SUNAT_SOL_*).
+
+name: SUNAT INROPLAS
+
+on:
+  schedule:
+    # 10:00 en Lima, lejos de los de INROPRIN (07:00 a 09:30 y 16:00 a 17:30).
+    - cron: '0 15 * * *'
+  workflow_dispatch:
+    inputs:
+      periodos:
+        description: 'Meses yyyymm separados por coma. Vacío = mes anterior + actual (los domingos, los últimos seis).'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# Grupo propio: GitHub guarda una sola corrida en espera por grupo y cancela la
+# anterior. Compartir el de INROPRIN le haría perder corridas a esos robots.
+concurrency:
+  group: sunat-inroplas
+  cancel-in-progress: false
+
+env:
+  SUNAT_RUC: '20557777645'
+  # La base v2 con la llave secreta.
+  SUPABASE_URL_V2: ${{ secrets.SUPABASE_URL_V2 }}
+  SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+  BARRA: '0'
+
+jobs:
+  inroplas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - name: Calcular los meses (en hora de Lima)
+        env:
+          PEDIDOS: ${{ inputs.periodos }}
+        run: |
+          export TZ=America/Lima
+          p="$PEDIDOS"
+          if [ -z "$p" ]; then
+            # Una compra puede aparecer en el SIRE meses después: el domingo se repasan seis.
+            atras=1; [ "$(date +%u)" = 7 ] && atras=5
+            for i in $(seq 0 "$atras"); do p="$p${p:+,}$(date -d "$(date +%Y-%m-15) -$i month" +%Y%m)"; done
+          fi
+          echo "MESES=$p" >> "$GITHUB_ENV"
+
+      - name: Compras y ventas del SIRE a la base
+        env:
+          SUNAT_INROPLAS_CLIENT_ID: ${{ secrets.SUNAT_INROPLAS_CLIENT_ID }}
+          SUNAT_INROPLAS_CLIENT_SECRET: ${{ secrets.SUNAT_INROPLAS_CLIENT_SECRET }}
+          SUNAT_INROPLAS_USUARIO: ${{ secrets.SUNAT_INROPLAS_USUARIO }}
+          SUNAT_INROPLAS_CLAVE: ${{ secrets.SUNAT_INROPLAS_CLAVE }}
+          GUARDAR: '1'
+        run: PERIODOS="$MESES" node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/local/sire/load.mts
+
+      # Aunque al SIRE le falte un mes, lo que ya está en la cola se baja.
+      # Tres intentos y no seis: el BCP y Atria dan error 500 siempre.
+      - name: XML y PDF de compras y ventas
+        if: '!cancelled()'
+        env:
+          SUNAT_SOL_USUARIO: ${{ secrets.SUNAT_SOL_USUARIO }}
+          SUNAT_SOL_CLAVE: ${{ secrets.SUNAT_SOL_CLAVE }}
+          SUNAT_DRIVE_FOLDER: ${{ secrets.SUNAT_DRIVE_FOLDER }}
+          GOOGLE_SA_EMAIL: ${{ secrets.GOOGLE_SA_EMAIL }}
+          GOOGLE_SA_PRIVATE_KEY: ${{ secrets.GOOGLE_SA_PRIVATE_KEY }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+          SERIES: todas
+          MAX_INTENTOS: '3'
+          PUBLICAR: nunca
+        run: |
+          cpe() { node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/local/cpe.mts; }
+          fallo=0
+          PERIODO="$MESES" cpe || fallo=1
+          ORIGEN=EMITIDO TIPOS=01,03 PERIODO=todos cpe || fallo=1
+          exit $fallo
+
+      - name: Publicar la hoja de detalle (las dos empresas)
+        if: '!cancelled()'
+        env:
+          GOOGLE_SA_EMAIL: ${{ secrets.GOOGLE_SA_EMAIL }}
+          GOOGLE_SA_PRIVATE_KEY: ${{ secrets.GOOGLE_SA_PRIVATE_KEY }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+        run: node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/local/publicar-detalle.mts
+
+      # Solo las bitácoras de la descarga: la del SIRE lleva clientes e importes
+      # y en un repositorio público cualquiera puede bajar lo que se suba aquí.
+      - name: Subir bitácoras
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bitacoras-inroplas
+          path: scripts/out/logs/cpe-api-*/
+          if-no-files-found: ignore
+          retention-days: 14

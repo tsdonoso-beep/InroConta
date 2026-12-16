@@ -1,4 +1,4 @@
-// Bajar la propuesta del RCE
+// Bajar la propuesta del RCE (compras) o del RVIE (ventas)
 //
 // El registro de compras no se descarga de una: SUNAT encola el trabajo y
 // devuelve un ticket. Son tres pasos y hay que esperar entre el segundo y
@@ -25,8 +25,17 @@ const MASIVO = `${BASE}/rvierce/gestionprocesosmasivos/web/masivo`;
 export type TipoArchivo = 'txt' | 'csv';
 const CODIGO_ARCHIVO: Record<TipoArchivo, string> = { txt: '0', csv: '1' };
 
-/** Código del RCE en el catálogo de libros de SUNAT. */
-const LIBRO_RCE = '080000';
+/** El registro que se pide: compras (RCE) o ventas (RVIE). */
+export type Libro = 'compras' | 'ventas';
+
+/** Códigos del RCE y del RVIE en el catálogo de libros de SUNAT. */
+const CODIGO_LIBRO: Record<Libro, string> = { compras: '080000', ventas: '140000' };
+
+/** Cada registro tiene su propia ruta para exportar; el ticket y el archivo comparten la misma. */
+const EXPORTAR: Record<Libro, (periodo: string) => string> = {
+    compras: (p) => `${BASE}/rce/propuesta/web/propuesta/${p}/exportacioncomprobantepropuesta`,
+    ventas: (p) => `${BASE}/rvie/propuesta/web/propuesta/${p}/exportapropuesta`,
+};
 
 /**
  * Origen del pedido. El manual lo llama «2 Servicio API» y lo marca
@@ -72,7 +81,7 @@ export interface Ticket {
 // ════════════════════════════════════════════════════════════════
 // Las partes que se pueden razonar sin red
 
-export function urlExportarPropuesta(periodo: string, tipo: TipoArchivo = 'csv'): string {
+export function urlExportarPropuesta(periodo: string, tipo: TipoArchivo = 'csv', libro: Libro = 'compras'): string {
     // El manual marca numSerieCDP y numCDP como obligatorios, pero los
     // describe como filtros para hallar UN comprobante. Mandarlos vacíos
     // arriesga que SUNAT filtre por nada y devuelva un archivo vacío, que es
@@ -82,27 +91,27 @@ export function urlExportarPropuesta(periodo: string, tipo: TipoArchivo = 'csv')
         codTipoArchivo: CODIGO_ARCHIVO[tipo],
         codOrigenEnvio: ORIGEN_API,
     });
-    return `${BASE}/rce/propuesta/web/propuesta/${periodo}/exportacioncomprobantepropuesta?${q}`;
+    return `${EXPORTAR[libro](periodo)}?${q}`;
 }
 
-export function urlEstadoTicket(periodo: string, numTicket: string): string {
+export function urlEstadoTicket(periodo: string, numTicket: string, libro: Libro = 'compras'): string {
     const q = new URLSearchParams({
         perIni: periodo,
         perFin: periodo,
         page: '1',
         perPage: '20',
         numTicket,
-        codLibro: LIBRO_RCE,
+        codLibro: CODIGO_LIBRO[libro],
         codOrigenEnvio: ORIGEN_API,
     });
     return `${MASIVO}/consultaestadotickets?${q}`;
 }
 
-export function urlArchivo(a: ArchivoDelTicket): string {
+export function urlArchivo(a: ArchivoDelTicket, libro: Libro = 'compras'): string {
     const q = new URLSearchParams({
         nomArchivoReporte: a.nombre,
         codTipoArchivoReporte: a.tipo,
-        codLibro: LIBRO_RCE,
+        codLibro: CODIGO_LIBRO[libro],
         perTributario: a.periodo,
         codProceso: a.codProceso,
         numTicket: a.numTicket,
@@ -252,6 +261,8 @@ async function pedir(url: string, token: string, traer: typeof globalThis.fetch)
 
 export interface OpcionesDescarga {
     tipo?: TipoArchivo;
+    /** compras (por omisión) o ventas. */
+    libro?: Libro;
     /** Cada cuánto preguntar por el ticket y cuánto esperar en total. */
     cadaMs?: number;
     limiteMs?: number;
@@ -270,10 +281,11 @@ export async function descargarPropuestaRce(
 ): Promise<{ ticket: string; nombre: string; contenido: ArrayBuffer }> {
     const traer = o.fetch ?? globalThis.fetch;
     const avisar = o.alAvanzar ?? (() => {});
+    const libro = o.libro ?? 'compras';
     const { valor: token } = await obtenerToken(cred, { fetch: traer });
 
     avisar(`pidiendo la exportación del período ${periodo}`);
-    const res1 = await pedir(urlExportarPropuesta(periodo, o.tipo ?? 'csv'), token, traer);
+    const res1 = await pedir(urlExportarPropuesta(periodo, o.tipo ?? 'csv', libro), token, traer);
     const j1 = (await res1.json()) as { numTicket?: string };
     const numTicket = j1.numTicket;
     if (!numTicket) throw new Error(`SUNAT aceptó el pedido pero no devolvió ticket: ${JSON.stringify(j1).slice(0, 300)}`);
@@ -285,7 +297,7 @@ export async function descargarPropuestaRce(
 
     while (Date.now() < limite) {
         await new Promise((r) => setTimeout(r, cada));
-        const res2 = await pedir(urlEstadoTicket(periodo, numTicket), token, traer);
+        const res2 = await pedir(urlEstadoTicket(periodo, numTicket, libro), token, traer);
         ticket = leerTicket(await res2.json());
         avisar(`estado: ${ticket?.descripcion || ticket?.estado || 'sin respuesta'}`);
         if (ticket?.fallado) throw new Error(`SUNAT rechazó el proceso: ${ticket.descripcion}`);
@@ -297,7 +309,7 @@ export async function descargarPropuestaRce(
     }
 
     avisar(`bajando ${ticket.archivo.nombre}`);
-    const res3 = await pedir(urlArchivo(ticket.archivo), token, traer);
+    const res3 = await pedir(urlArchivo(ticket.archivo, libro), token, traer);
     return { ticket: numTicket, nombre: ticket.archivo.nombre, contenido: await res3.arrayBuffer() };
 }
 

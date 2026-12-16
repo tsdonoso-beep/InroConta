@@ -450,6 +450,25 @@ export function modificaDe(celdas: string[], dame: (c: string[], campo: Campo) =
 }
 
 /**
+ * Junta de nuevo un nombre que la coma partió.
+ *
+ * SUNAT no encierra en comillas los nombres con coma («… MOULD CO., LTD.»): la
+ * fila trae una celda de más y todo lo que sigue al nombre queda corrido
+ * (la moneda caía en la del total y la base en la del IGV). Se nota en la moneda, que
+ * siempre son tres letras: si no lo son y unas celdas más allá sí, ese es el
+ * corrimiento. Si no se puede saber, la fila queda como vino.
+ */
+export function unirNombrePartido(celdas: string[], iNombre: number, iMoneda: number): string[] {
+    const esMoneda = (v: string | undefined) => /^[A-Z]{3}$/i.test((v ?? '').trim());
+    if (iNombre < 0 || iMoneda <= iNombre || !(celdas[iMoneda] ?? '').trim() || esMoneda(celdas[iMoneda])) return celdas;
+    for (let k = 1; k <= 4; k++) {
+        if (!esMoneda(celdas[iMoneda + k])) continue;
+        return [...celdas.slice(0, iNombre), celdas.slice(iNombre, iNombre + k + 1).join(', '), ...celdas.slice(iNombre + k + 1)];
+    }
+    return celdas;
+}
+
+/**
  * Lee el CSV de la propuesta.
  *
  * No lanza si el archivo viene raro: devuelve qué entendió y qué no, para
@@ -508,7 +527,7 @@ export function leerPropuestaRce(texto: string): LecturaRce {
     let rucSospechoso = 0;
 
     for (let i = 1; i < registros.length; i++) {
-        const celdas = registros[i];
+        const celdas = unirNombrePartido(registros[i], porCampo.get('razonSocial') ?? -1, porCampo.get('moneda') ?? -1);
         const cruda: Record<string, string> = {};
         titulos.forEach((t, j) => {
             if (t) cruda[t] = celdas[j] ?? '';

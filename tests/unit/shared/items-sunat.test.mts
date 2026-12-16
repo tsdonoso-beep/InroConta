@@ -27,6 +27,7 @@ describe('clienteDe', () => {
 
     it('stays empty on a sale without a receiver', () => {
         expect(clienteDe(fila({ proveedorRuc: '20512201611' }))).toEqual({ ruc: '', nombre: '' });
+        expect(clienteDe(fila({ origen: 'EMITIDO', proveedorRuc: '20557777645' }))).toEqual({ ruc: '', nombre: '' });
     });
 });
 

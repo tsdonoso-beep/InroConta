@@ -8,8 +8,14 @@ import type { FilaDetalleCpe } from '../../../src/shared/lib/export/items-sunat.
 import { base } from './base.mts';
 import { RUC } from './config.mts';
 
+/**
+ * The tab carries both companies («RUC cliente» and «RUC proveedor» tell them apart), whichever one
+ * the robot runs for: publishing rewrites it whole, so reading only RUC would erase the other's.
+ */
+const SHEET_COMPANIES = ['20512201611', '20557777645'];
+
 /** Every line of the tab; only those of `periodos` (AAAAMM of the issue date) when given. Throws if the read fails. */
 export async function leerDetalle(periodos: string[] = []): Promise<FilaDetalleCpe[]> {
-    const filas = detailLinesFromV2(await readDetailSource(base(), RUC));
+    const filas = detailLinesFromV2(await readDetailSource(base(), [...new Set([RUC, ...SHEET_COMPANIES])]));
     return periodos.length ? filas.filter((f) => periodos.includes(f.periodo ?? '')) : filas;
 }

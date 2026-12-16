@@ -102,8 +102,11 @@ function ocColumns(links: Row[], orders: Map<string, Row>, foldersOf: Map<string
  * A customs declaration (DUA, types 50-54) is in soles whatever currency its line says (src/shared/lib/sunat/dua.ts).
  */
 function taxColumns(d: Row, line: Row | undefined) {
-    const total = n(d.total) ?? n(line?.total);
     const inSoles = d.moneda === 'PEN' || esDeclaracionAduanera(s(d.tipo));
+    // The SIRE declares in soles what was billed in another currency, with the rate it used.
+    const sireRate = !inSoles && n(line?.tipo_cambio) !== 1 ? n(line?.tipo_cambio) : null;
+    const declared = n(line?.total);
+    const total = n(d.total) ?? (declared !== null && sireRate ? round2(declared / sireRate) : declared);
     const rate = inSoles ? 1 : ((n(line?.tipo_cambio) !== 1 ? n(line?.tipo_cambio) : null) ?? n(d.tipo_cambio));
     let base: number | null = null,
         igv: number | null = null,
@@ -118,7 +121,8 @@ function taxColumns(d: Row, line: Row | undefined) {
         igv = n(d.igv)!;
         base = Math.min(round2(igv / 0.18), n(d.subtotal) ?? igv / 0.18);
         untaxed = Math.max(round2((n(d.subtotal) ?? 0) - base), 0);
-        segun = 'XML (IGV al 18%)';
+        // Amounts without an XML read: a sale the SIRE declares (INROPLAS, scripts/local/sire).
+        segun = d.xml_estado && d.xml_estado !== 'OK' ? 'SIRE (IGV al 18%)' : 'XML (IGV al 18%)';
     }
     return {
         total,

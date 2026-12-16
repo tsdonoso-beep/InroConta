@@ -22,7 +22,7 @@ export interface DetailSource {
 }
 
 const DOC =
-    'id,origen,emisor_ruc,tipo,serie,numero,fecha_emision,periodo,moneda,subtotal,igv,total,anticipo_aplicado,tipo_cambio,forma_pago,' +
+    'id,origen,xml_estado,emisor_ruc,tipo,serie,numero,fecha_emision,periodo,moneda,subtotal,igv,total,anticipo_aplicado,tipo_cambio,forma_pago,' +
     'guia_remision,orden_compra_xml,detraccion_codigo,detraccion_porcentaje,detraccion_monto,detraccion_cuenta,documento_relacionado,' +
     'documento_relacionado_tipo,placa,xml_drive_id,pdf_drive_id,emisor:emisor_ruc(razon_social),receptor_ruc,receptor:receptor_ruc(razon_social)';
 
@@ -44,32 +44,32 @@ type Read = ReturnType<typeof reader>;
 
 // Each read, by the part it fills. A table added to a read is added to PART_TABLES too: if not, the
 // app server does not see that part change until another of its tables does (or 2 h go by).
-const READS: Record<DetailPart, (read: Read, companyRuc: string) => Promise<Row[]>> = {
-    docs: (read, companyRuc) => read('comprobante', DOC, (q) => q.eq('empresa_ruc', companyRuc).order('id')),
+const READS: Record<DetailPart, (read: Read, companies: readonly string[]) => Promise<Row[]>> = {
+    docs: (read, companies) => read('comprobante', DOC, (q) => q.in('empresa_ruc', companies).order('id')),
     items: (read) =>
         read('comprobante_item', 'comprobante_id,linea,descripcion,cantidad,unidad,precio_unitario,importe', (q) => q.order('comprobante_id').order('linea')),
-    sire: (read, companyRuc) =>
+    sire: (read, companies) =>
         read('registro_compras', 'id,comprobante_id,total,tipo_cambio,base_dg,igv_dg,base_dgng,igv_dgng,base_dng,igv_dng,ultima_vez', (q) =>
-            q.eq('empresa_ruc', companyRuc).order('id'),
+            q.in('empresa_ruc', companies).order('id'),
         ),
     links: (read) =>
         read('comprobante_oc', 'comprobante_id,orden_compra_id,archivo:archivo_id(drive_id,nombre,carpeta_id)', (q) =>
             q.order('comprobante_id').order('orden_compra_id'),
         ),
-    orders: (read, companyRuc) =>
+    orders: (read, companies) =>
         read(
             'orden_compra',
             'id,codigo,procedencia,situacion_pago,comprador,comprador_segun,area,legajo_en,legajo_revision,legajo_le_falta,centro_costo_segun,dam,' +
                 'centro_costo:centro_costo_id(codigo,nombre,es_area,concar_codigo)',
-            (q) => q.eq('empresa_ruc', companyRuc).order('id'),
+            (q) => q.in('empresa_ruc', companies).order('id'),
         ),
-    folders: (read, companyRuc) =>
+    folders: (read, companies) =>
         read('carpeta_oc', 'drive_id,orden_compra_id,proyecto_carpeta,documentos,le_falta,estado,visto_carpeta_en', (q) =>
-            q.eq('empresa_ruc', companyRuc).not('visto_carpeta_en', 'is', null).order('drive_id'),
+            q.in('empresa_ruc', companies).not('visto_carpeta_en', 'is', null).order('drive_id'),
         ),
-    proofs: (read, companyRuc) =>
+    proofs: (read, companies) =>
         read('detraccion_constancia', 'numero_constancia,comprobante_id,fecha_pago,monto,pdf_drive_id,html_drive_id', (q) =>
-            q.eq('empresa_ruc', companyRuc).not('comprobante_id', 'is', null).order('numero_constancia'),
+            q.in('empresa_ruc', companies).not('comprobante_id', 'is', null).order('numero_constancia'),
         ),
     withholdings: (read) =>
         read(
@@ -77,13 +77,13 @@ const READS: Record<DetailPart, (read: Read, companyRuc: string) => Promise<Row[
             'retencion_id,tipo,serie,numero,numero_pago,comprobante_id,fecha_pago,monto_retenido,retencion:retencion_id(serie,numero,estado,sentido,pdf_drive_id,xml_drive_id)',
             (q) => q.not('comprobante_id', 'is', null).order('retencion_id').order('tipo').order('serie').order('numero').order('numero_pago'),
         ),
-    concar: (read, companyRuc) =>
+    concar: (read, companies) =>
         read('concar_registro', 'id,comprobante_id,periodo,asiento,total,total_asiento,diferencia,diferencia_igv', (q) =>
-            q.eq('empresa_ruc', companyRuc).not('comprobante_id', 'is', null).order('id'),
+            q.in('empresa_ruc', companies).not('comprobante_id', 'is', null).order('id'),
         ),
-    duas: (read, companyRuc) =>
+    duas: (read, companies) =>
         read('orden_compra_dua', 'orden_compra_id,dua,orden:orden_compra_id!inner(empresa_ruc)', (q) =>
-            q.eq('orden.empresa_ruc', companyRuc).order('orden_compra_id').order('dua'),
+            q.in('orden.empresa_ruc', companies).order('orden_compra_id').order('dua'),
         ),
 };
 
@@ -159,7 +159,7 @@ const MONTH_READS: Record<Exclude<DetailPart, SharedPart>, (read: Read, companyR
 /** The parts every month shares, whole. */
 export async function readSharedSource(sb: SupabaseClient, companyRuc: string): Promise<SharedSource> {
     const read = reader(sb);
-    const [orders, folders, duas] = await Promise.all(SHARED_PARTS.map((p) => READS[p](read, companyRuc)));
+    const [orders, folders, duas] = await Promise.all(SHARED_PARTS.map((p) => READS[p](read, [companyRuc])));
     return { orders, folders, duas };
 }
 
@@ -173,17 +173,18 @@ export async function readMonthSource(sb: SupabaseClient, companyRuc: string, mo
 }
 
 /**
- * The rows of the book. With `only`, just those parts are read and the rest come from `previous`
+ * The rows of the book, of one company or several. With `only`, just those parts are read and the rest come from `previous`
  * (the app server rereads only the parts whose tables were written); without it, all ten at once.
  */
 export async function readDetailSource(
     sb: SupabaseClient,
-    companyRuc: string,
+    company: string | readonly string[],
     only: readonly DetailPart[] = DETAIL_PARTS,
     previous?: DetailSource,
 ): Promise<DetailSource> {
     const read = reader(sb);
-    const fresh = await Promise.all(only.map(async (part) => [part, await READS[part](read, companyRuc)] as const));
+    const companies = typeof company === 'string' ? [company] : company;
+    const fresh = await Promise.all(only.map(async (part) => [part, await READS[part](read, companies)] as const));
     const source = { ...previous } as DetailSource;
     for (const [part, rows] of fresh) source[part] = rows;
     return source;

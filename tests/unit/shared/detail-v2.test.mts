@@ -170,6 +170,17 @@ describe('detractionIssue', () => {
     });
 });
 
+it('says when the amounts come from the SIRE, not from an XML', () => {
+    const [sire, xml] = detailLinesFromV2(source({ docs: [doc('1', { xml_estado: 'PENDIENTE' }), doc('2', { xml_estado: 'OK' })] }));
+    expect([sire.desgloseSegun, xml.desgloseSegun]).toEqual(['SIRE (IGV al 18%)', 'XML (IGV al 18%)']);
+});
+
+it('gives a purchase in dollars without XML its total in dollars: the SIRE declares it in soles', () => {
+    const line = { comprobante_id: '1', total: 3466, tipo_cambio: 3.466, base_dg: 2937.29, igv_dg: 528.71, ultima_vez: '2026-12-01' };
+    const [row] = detailLinesFromV2(source({ docs: [doc('1', { total: null, subtotal: null, igv: null, moneda: 'USD', origen: 'RECIBIDO' })], sire: [line] }));
+    expect([row.totalComprobante, row.totalSoles]).toEqual([1000, 3466]);
+});
+
 describe('detailLinesFromV2: the customer of a sale', () => {
     it('carries who the document was issued to, so a sale shows its customer and not INROPRIN', () => {
         const [line] = detailLinesFromV2(

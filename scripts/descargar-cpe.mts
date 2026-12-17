@@ -112,7 +112,7 @@ const TIPOS_CONSULTA: Consulta[] = (process.env.TIPOS_CONSULTA?.trim() || proces
     });
 
 // La carpeta de Drive del proyecto donde se archivan los comprobantes.
-const CARPETA_DRIVE = process.env.SUNAT_DRIVE_FOLDER?.trim() || '1RnyGimYdnhbQ3nKxGOoBc_iRz38fxCnX';
+const CARPETA_DRIVE = process.env.SUNAT_DRIVE_FOLDER?.trim() || '1qwEqfbVfo42Div6_9zxwd1Zuh8h-xpIk';
 
 // La entrada del menú de SOL. Sin sesión, rebota sola a la pantalla de login
 // con el client_id y el redirect_uri correctos del menú —los del API SIRE no

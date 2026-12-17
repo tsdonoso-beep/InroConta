@@ -84,7 +84,7 @@ const LOGIN_URL = 'https://e-menu.sunat.gob.pe/cl-ti-itmenu/MenuInternet.htm';
 // La misma carpeta de Drive donde descargar-cpe.mts archiva los
 // comprobantes: son el mismo tipo de documento (XML+PDF de una factura),
 // solo que llegan por una pantalla distinta.
-const CARPETA_DRIVE = process.env.SUNAT_DRIVE_FOLDER?.trim() || '1RnyGimYdnhbQ3nKxGOoBc_iRz38fxCnX';
+const CARPETA_DRIVE = process.env.SUNAT_DRIVE_FOLDER?.trim() || '1qwEqfbVfo42Div6_9zxwd1Zuh8h-xpIk';
 
 /** Un paso del menú: qué texto clicar y, si hace falta, en qué posición. */
 interface PasoMenu {

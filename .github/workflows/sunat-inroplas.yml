@@ -84,7 +84,7 @@ jobs:
         env:
           SUNAT_SOL_USUARIO: ${{ secrets.SUNAT_SOL_USUARIO }}
           SUNAT_SOL_CLAVE: ${{ secrets.SUNAT_SOL_CLAVE }}
-          SUNAT_DRIVE_FOLDER: ${{ secrets.SUNAT_DRIVE_FOLDER }}
+          # Sin SUNAT_DRIVE_FOLDER: ese secreto es la carpeta de INROPRIN. La de INROPLAS sale de comun/config.mts.
           GOOGLE_SA_EMAIL: ${{ secrets.GOOGLE_SA_EMAIL }}
           GOOGLE_SA_PRIVATE_KEY: ${{ secrets.GOOGLE_SA_PRIVATE_KEY }}
           GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}

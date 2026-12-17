@@ -48,8 +48,14 @@ export function claveDesdeTexto(bruto: string): string {
 cargarClaveDeArchivo();
 
 export const RUC = process.env.SUNAT_RUC?.trim() || '20512201611';
-/** Whose folder the XML and PDF go to: INROPRIN's stay at the root, where they always were. */
-export const COMPANY_FOLDER: string | null = RUC === '20512201611' ? null : RUC === '20557777645' ? 'INROPLAS' : RUC;
+/** Each company's folder for XML and PDF, in «Datos de apps/Contabilidad/Comprobantes». By id: moving or renaming them changes nothing here. */
+const COMPROBANTES = '1N8c9_9DfKuErIRL1FQVw_k1wf3qal2Vi';
+const FOLDER_OF: Record<string, string> = {
+    '20512201611': '1qwEqfbVfo42Div6_9zxwd1Zuh8h-xpIk', // INROPRIN
+    '20557777645': '1VDkb2-eKRkBR32fU7o2KDcQtnDiUtMba', // INROPLAS
+};
+/** A company without its own folder above gets one named after its RUC. */
+export const COMPANY_FOLDER: string | null = FOLDER_OF[RUC] ? null : RUC;
 /** Which side to download: purchases (by default) or our own sales (ORIGEN=EMITIDO). */
 export const ORIGEN = texto('ORIGEN', 'RECIBIDO').toUpperCase() === 'EMITIDO' ? 'EMITIDO' : 'RECIBIDO';
 
@@ -87,5 +93,5 @@ export const TIPOS = texto('TIPOS', '01,07,08')
     .filter(Boolean);
 export const LIMITE = num('LIMITE', 0);
 export const HEADLESS = process.env.HEADLESS?.trim() !== '0';
-export const CARPETA_DRIVE = texto('SUNAT_DRIVE_FOLDER', '1RnyGimYdnhbQ3nKxGOoBc_iRz38fxCnX');
+export const CARPETA_DRIVE = texto('SUNAT_DRIVE_FOLDER', FOLDER_OF[RUC] ?? COMPROBANTES);
 export const LOGIN_URL = 'https://e-menu.sunat.gob.pe/cl-ti-itmenu/MenuInternet.htm';

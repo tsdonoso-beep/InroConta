@@ -64,7 +64,6 @@ con otro sin esperar al PDF ni a Drive. Cada etapa se reporta por separado
 | `sondear-api.mts`                                         | Prueba las formas de pedirle a SUNAT sobre una muestra, **sin guardar nada** |
 | `estado.mts`                                              | Muestra cómo va cada corrida, por etapa, desde otra terminal                 |
 | `estado-hojas.mts`                                        | Qué tienen hoy las hojas publicadas en Drive                                 |
-| `consolidar-db.mts`                                       | Genera `docs/database/database.full.sql` con todas las migraciones           |
 | `comun/tuberia.mts`                                       | Las colas (SUNAT → PDF → Drive → base), reintentos, pausa si SUNAT cae       |
 | `comun/etapas.mts`                                        | Números y fin de cada etapa; escribe `estado.json`                           |
 | `comun/tipos.mts`                                         | Lo puro: clasificar errores, política de reintentos, id de la API            |

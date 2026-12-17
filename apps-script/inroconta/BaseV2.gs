@@ -3,7 +3,7 @@
  * --------------------------------------------------------------------------
  *
  * La base v2 no tiene funciones de lectura y solo la llave de servicio puede
- * leerla (docs/database/v2/README.md, «Reglas del diseño» 6 y 7): aquí se
+ * leerla (InroDatabase/DISENO-V2.md, «Reglas del diseño» 6 y 7): aquí se
  * leen sus tablas por REST, de a 1000 filas.
  *
  * Propiedades del script (Apps Script → engranaje → Propiedades del script):

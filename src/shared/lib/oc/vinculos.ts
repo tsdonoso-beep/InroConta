@@ -1,6 +1,6 @@
 // Which SUNAT invoice belongs to which OC, from what the Drive files say: what was read inside the
 // file, the series in its name, or a bare number in its name. Port of the old base's vinculos_oc()
-// (docs/database/database.full.sql, last definition) to plain functions over the v2 rows: the
+// (InroDatabase/legado/database.full.sql, last definition) to plain functions over the v2 rows: the
 // script computes it once and saves it with guardar_calculos_oc (README «Reglas del diseño» 1).
 
 export type Origin = 'LEGAJO' | 'CARPETA' | 'CAPTURA';

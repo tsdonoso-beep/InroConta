@@ -58,8 +58,6 @@ scripts/                  Lo que corren los workflows (Node + Playwright)
   out/                    Resultados de cada corrida: logs/, salida/, capturas/
                           (fuera de git; en Actions se suben como artefactos)
 docs/                     Documentos de detalle (sección 13)
-  database/               database.full.sql (GENERADO: pnpm db:consolidar)
-    migrations/           Las migraciones SQL, en orden
 public/                   Archivos estáticos (vacía por ahora)
 ```
 
@@ -67,13 +65,13 @@ public/                   Archivos estáticos (vacía por ahora)
 
 ## 3. Dónde corre cada cosa
 
-| Pieza                     | Dónde vive                                                                               | Cómo se despliega                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Automatización SUNAT      | **GitHub Actions** de este repo                                                          | El workflow se lee de `main` en cada corrida                          |
-| Base de datos             | **Supabase**, proyecto `vqabgnynidehfqueupki`                                            | Migraciones de `docs/database/migrations/` aplicadas a mano, en orden |
-| XML y PDF de comprobantes | **Google Drive**, carpeta `SUNAT_DRIVE_FOLDER` → `Recibidas/AAAA-MM`, `Emitidas/AAAA-MM` | Los sube la cuenta de servicio                                        |
-| Hojas publicadas          | **Google Drive**, carpeta `GOOGLE_DRIVE_FOLDER_ID` → `SUNAT/`                            | Se reescribe la pestaña de datos en cada corrida                      |
-| Tableros y captura de OC  | **Google Apps Script**, pegado en cada hoja                                              | A mano (instrucciones en `docs/apps-script.md`)                       |
+| Pieza                     | Dónde vive                                                                               | Cómo se despliega                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Automatización SUNAT      | **GitHub Actions** de este repo                                                          | El workflow se lee de `main` en cada corrida                           |
+| Base de datos             | **Supabase**, proyecto `vqabgnynidehfqueupki`                                            | Repo **InroDatabase** (base compartida); esta base vieja: su `legado/` |
+| XML y PDF de comprobantes | **Google Drive**, carpeta `SUNAT_DRIVE_FOLDER` → `Recibidas/AAAA-MM`, `Emitidas/AAAA-MM` | Los sube la cuenta de servicio                                         |
+| Hojas publicadas          | **Google Drive**, carpeta `GOOGLE_DRIVE_FOLDER_ID` → `SUNAT/`                            | Se reescribe la pestaña de datos en cada corrida                       |
+| Tableros y captura de OC  | **Google Apps Script**, pegado en cada hoja                                              | A mano (instrucciones en `docs/apps-script.md`)                        |
 
 **Por qué la automatización está en GitHub Actions y no en Vercel:** un cron
 de Vercel muere al minuto, y SUNAT tarda entre 1 y 3 minutos en responder un
@@ -477,10 +475,12 @@ La versión vigente de cada función es la de la **última** migración que la t
 
 ### 6.3 Migraciones
 
-`docs/database/migrations/NNN_nombre_descriptivo.sql`, **en orden, sin saltarse
-ninguna**. Cada una explica en su encabezado por qué existe. La última es
-`043_lectura_de_cpe_sin_evaluar_por_fila.sql` (pendiente de aplicar al 30/09/2026). Se aplican a mano (editor SQL de Supabase) y se
-versionan acá.
+Las migraciones ya no viven en este repo: están en **InroDatabase**
+(github.com/Inroprin-Apps/InroDatabase), que es la base compartida de todas las
+apps. Las de esta base vieja quedaron en su `legado/migraciones/`, en orden, sin saltarse
+ninguna. Cada una explica en su encabezado por qué existe. La última es
+`043_lectura_de_cpe_sin_evaluar_por_fila.sql` (pendiente de aplicar al 30/09/2026). Se aplicaban a mano (editor SQL de Supabase). Toda migración
+nueva se escribe en InroDatabase, nunca aquí.
 
 ---
 
@@ -679,7 +679,6 @@ group by 1,2 order by 1,2;
 ```bash
 pnpm install --frozen-lockfile
 pnpm typecheck           # tipos de scripts/ y src/shared/
-pnpm db:consolidar --revisar   # docs/database/database.full.sql al día
 ```
 
 ### Cambiar el horario de un cron

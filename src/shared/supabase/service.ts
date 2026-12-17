@@ -1,4 +1,4 @@
-// The v2 base (docs/database/v2/) from the web app's server, with the secret key: the base has RLS
+// The v2 base (InroDatabase/migraciones/) from the web app's server, with the secret key: the base has RLS
 // on and no policies, so only the service role reads it (009_acceso.sql). The key never reaches
 // the browser: this module is server-only.
 import 'server-only';

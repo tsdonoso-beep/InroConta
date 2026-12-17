@@ -1,5 +1,5 @@
 // The new database (SUPABASE_URL_V2), written with the secret key (service_role: over the RLS,
-// see docs/database/v2/009_acceso.sql). Upserts by primary key, so running the move again
+// see InroDatabase/migraciones/009_acceso.sql). Upserts by primary key, so running the move again
 // updates the same rows; and `prune` deletes what the new base has and this run did not produce
 // (a row deleted in the old base, or one this script no longer makes).
 

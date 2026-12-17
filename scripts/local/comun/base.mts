@@ -1,7 +1,7 @@
 // Supabase (the v2 base): the robots' client, what is left to download, and what could not be.
 //
 // Since 22/10/2026 the old base is gone for the robots: they read and write only v2
-// (docs/database/v2/) with the service key. No robot user and no sign-in: the key bypasses RLS
+// (InroDatabase/migraciones/) with the service key. No robot user and no sign-in: the key bypasses RLS
 // and does not expire, so there is no session to renew.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';

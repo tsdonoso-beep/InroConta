@@ -1,6 +1,6 @@
 // Old → v2 for what is paid around an invoice: detraccion_constancia (SPOT) and the IGV
 // withholdings (retencion_comprobante + retencion_documento). Same rules as guardar_detracciones
-// and guardar_retenciones (docs/database/v2/004_escrituras_comprobantes.sql).
+// and guardar_retenciones (InroDatabase/migraciones/004_escrituras_comprobantes.sql).
 
 import { uuidFor } from './pool.mts';
 import { COMPANY, currency, date, docKey, fileId, int, num, number, serie, text, type Notes, type Row } from './helpers.mts';

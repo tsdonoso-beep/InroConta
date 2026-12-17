@@ -1,6 +1,6 @@
 // Old → v2 for purchase orders: fuente_compra_oc (COMPRAS), oc_legajo (LEGAJO), fuente_comex_oc
 // (COMEX) and oc_base_cg (CG) → one orden_compra per OC, with the same source preference as
-// guardar_fuente_oc (docs/database/v2/005_escrituras_oc.sql); plus orden_compra_centro_costo,
+// guardar_fuente_oc (InroDatabase/migraciones/005_escrituras_oc.sql); plus orden_compra_centro_costo,
 // orden_compra_dua and vale_almacen.
 
 import { uuidFor } from './pool.mts';

@@ -1,5 +1,5 @@
 // What carpetas-oc.mts writes to the v2 base, always through its functions
-// (docs/database/v2/005_escrituras_oc.sql): the folder walk by batches and its close, the folder
+// (InroDatabase/migraciones/005_escrituras_oc.sql): the folder walk by batches and its close, the folder
 // changes, and what the script calculated.
 
 import type { Cambio } from '../../../src/shared/lib/drive/cambios-carpetas.ts';

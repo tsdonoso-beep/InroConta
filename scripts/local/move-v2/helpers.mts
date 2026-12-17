@@ -1,4 +1,4 @@
-// The same normalizations the v2 write functions do in SQL (docs/database/v2/004_ and 005_), in
+// The same normalizations the v2 write functions do in SQL (InroDatabase/migraciones/004_ and 005_), in
 // TypeScript, so the moved rows look exactly like the ones the workflows will write later.
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

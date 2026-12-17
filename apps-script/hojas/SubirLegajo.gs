@@ -5,7 +5,7 @@
  * Va en el MISMO proyecto que LegajoPorOC.gs (usa sus constantes y
  * funciones). Manda a la base v2, para la empresa del legajo (Inroprin, la
  * que tiene comprobantes de SUNAT), con las funciones de
- * docs/database/v2/005_escrituras_oc.sql (y la 014):
+ * InroDatabase/migraciones/005_escrituras_oc.sql (y la 014):
  *   · guardar_fuente_oc('LEGAJO'): una fila por OC con lo que dice el cuadro
  *     de aprobaciones (situación del pago, comprador, área, centro de costo,
  *     qué le falta) y cada carpeta que el cuadro le da (orden_compra_legajo);

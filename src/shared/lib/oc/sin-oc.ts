@@ -1,5 +1,5 @@
 // The received invoices that look like they lack an OC, and why. Port of the old base's
-// facturas_sin_oc() and gasto_tipico_sin_oc() (docs/database/database.full.sql, last definitions):
+// facturas_sin_oc() and gasto_tipico_sin_oc() (InroDatabase/legado/database.full.sql, last definitions):
 // the script computes it with the links (vinculos.ts) and saves it in comprobante.sin_oc_*.
 
 /** The rough exchange rate the old function used to rank amounts in dollars. */

@@ -1,5 +1,5 @@
 // The rows of the private Compras/COMEX/Almacén sheet (drive/fuentes-compras.ts) as the JSON that
-// v2's guardar_fuente_oc expects (docs/database/v2/005_escrituras_oc.sql): one row per OC with the
+// v2's guardar_fuente_oc expects (InroDatabase/migraciones/005_escrituras_oc.sql): one row per OC with the
 // column names of orden_compra, the procedencia in capitals and empty cells as null (SQL casts
 // '' to a date and fails). Same normalizations as db:mudanza (scripts/local/move-v2/map-orders.mts).
 

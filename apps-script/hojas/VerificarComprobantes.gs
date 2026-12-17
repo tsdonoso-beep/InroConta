@@ -222,7 +222,7 @@ function leerTablaVC_(hoja) {
 
 // ── La base v2 ──
 //
-// La v2 no tiene funciones de lectura y solo la llave de servicio la lee (docs/database/v2/README.md,
+// La v2 no tiene funciones de lectura y solo la llave de servicio la lee (InroDatabase/DISENO-V2.md,
 // «Reglas del diseño» 6 y 7): se leen sus tablas por REST y aquí se aplica la regla que antes hacía
 // verificar_comprobantes_json en la base vieja (migración 064), en el mismo orden de alertas.
 

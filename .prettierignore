@@ -4,8 +4,7 @@ pnpm-lock.yaml
 scripts/out
 secrets
 
-# SQL: Prettier can't parse it without a plugin, and the migrations are aligned by hand
-# (database.full.sql is generated from them by `pnpm db:consolidar`).
+# SQL: Prettier can't parse it without a plugin (the migrations live in InroDatabase).
 docs/**/*.sql
 
 # Apps Script HtmlService pages: pasted by hand into each sheet, with inline <script> and

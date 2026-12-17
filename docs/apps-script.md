@@ -476,7 +476,7 @@ sigue solo al día siguiente.
 
 `SubirLegajo.gs` va en el **mismo proyecto** que `LegajoPorOC.gs` y manda el
 legajo de Inroprin (la empresa con comprobantes de SUNAT) a la **base v2**,
-con las funciones de `docs/database/v2/005_escrituras_oc.sql` (y la 014):
+con las funciones de `InroDatabase/migraciones/005_escrituras_oc.sql` (y la 014):
 
 - `guardar_fuente_oc('LEGAJO')`: una fila por OC con lo que dice el cuadro de
   aprobaciones (situación del pago, comprador, área, centro de costo, qué le

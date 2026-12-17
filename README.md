@@ -27,7 +27,7 @@ SUNAT (SIRE, API de comprobantes, SOL)          Drive (carpetas de OC)      Hoja
 | Pieza                                    | Dónde corre                                   | Cómo se actualiza                                    |
 | ---------------------------------------- | --------------------------------------------- | ---------------------------------------------------- |
 | Robots de SUNAT, carpetas y detracciones | GitHub Actions (cron diario, hora de Lima)    | Se leen de `main` en cada corrida                    |
-| Base de datos                            | Supabase                                      | Migraciones de `docs/database/migrations/`           |
+| Base de datos                            | Supabase                                      | Repo InroDatabase (base compartida)                  |
 | Libro INROCONTA                          | Google Sheets                                 | Lo escriben los robots y la app                      |
 | Vista web de Contabilidad                | Vercel (Next.js, `src/app`)                   | `vercel --prod` (ver [Desplegar](#desplegar-la-app)) |
 | Pestañas CARPETA MADRE y PADRÓN RUC      | Apps Script del libro INROCONTA (activadores) | `pnpm apps-script:push`                              |
@@ -56,9 +56,8 @@ pnpm exec playwright install chromium
 | `pnpm ssco:db archivo.xlsx` | Carga la lista SSCO de SUNAT en la base (`--dry-run` solo la lee)                                             |
 | `pnpm ruc:fichas`           | Trae de SUNAT la ficha completa de los RUC del padrón que no la tienen (`--dry-run` no guarda)                |
 | `pnpm test`                 | Pruebas unitarias (vitest): las reglas de la app web, los `.gs` y los workflows                               |
-| `pnpm check`                | Tipos, lint, formato y que `database.full.sql` esté al día                                                    |
+| `pnpm check`                | Tipos, lint, formato y dependencias                                                                           |
 | `pnpm lint` / `pnpm format` | ESLint / Prettier sobre todo el repositorio                                                                   |
-| `pnpm db:consolidar`        | Regenera `docs/database/database.full.sql` después de una migración nueva                                     |
 | `pnpm cpe:local`            | Comprobantes por la API de SUNAT ([docs/pipeline-cpe-local.md](docs/pipeline-cpe-local.md))                   |
 | `pnpm carpetas:local`       | Carpetas de OC ([docs/carpetas-oc-local.md](docs/carpetas-oc-local.md))                                       |
 | `pnpm hojas:detalle`        | Republica COMPROBANTES SUNAT - DETALLE                                                                        |
@@ -87,10 +86,9 @@ que se edite en el editor web se pierde en el siguiente push.
 ## Calidad
 
 - **Formato:** Prettier (`.prettierrc.json`). **Lint:** ESLint con las reglas recomendadas de JavaScript y TypeScript.
-- **Hooks:** antes de cada commit, lint-staged (ESLint y Prettier sobre lo que se commitea), el typecheck y la
-  comprobación de `database.full.sql`. El mensaje pasa por commitlint.
+- **Hooks:** antes de cada commit, lint-staged (ESLint y Prettier sobre lo que se commitea) y el typecheck. El mensaje pasa por commitlint.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/) en inglés (`type(scope): subject`), máximo
-  ~300 líneas y cada uno funcional por sí solo (las migraciones y `database.full.sql` no cuentan).
+  ~300 líneas y cada uno funcional por sí solo.
 - **Código nuevo en inglés**; lo que ve Contabilidad (hojas, columnas, la vista), en español.
 - **Archivos de hasta 300 líneas** de código: lo nuevo nace así y lo existente se parte cuando se toca.
 - El commit que solo cambió el formato está en `.git-blame-ignore-revs`; para que `git blame` lo salte en local:
@@ -108,4 +106,4 @@ que se edite en el editor web se pierde en el siguiente push.
 | `scripts/`                 | Lo que corren los workflows, los comandos locales y el despliegue (`scripts/deploy/`)            |
 | `scripts/out/`             | Lo que deja cada corrida: bitácoras, salidas, capturas y reportes de pruebas (fuera de git)      |
 | `tests/`                   | `unit/` (vitest), `e2e/` (Playwright), `fixtures/` (datos de prueba) y `helpers/`                |
-| `docs/`                    | Documentación; `docs/database/` tiene las migraciones de Supabase y `database.full.sql`          |
+| `docs/`                    | Documentación (las migraciones de la base están en el repo InroDatabase)                         |

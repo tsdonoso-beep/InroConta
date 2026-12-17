@@ -1,6 +1,6 @@
 // Old → v2 for the documents: cpe_comprobante (XML) + comprobantes_sunat (SIRE) → comprobante and
 // registro_compras; cpe_item, cpe_cuota. Same rules as guardar_comprobantes_sunat and guardar_cpe
-// (docs/database/v2/004_escrituras_comprobantes.sql). Detractions and withholdings: map-payments.mts.
+// (InroDatabase/migraciones/004_escrituras_comprobantes.sql). Detractions and withholdings: map-payments.mts.
 
 import { uuidFor } from './pool.mts';
 import { COMPANY, currency, date, docKey, fileId, int, num, number, serie, text, type Notes, type Row } from './helpers.mts';

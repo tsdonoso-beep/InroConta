@@ -1,5 +1,5 @@
 // pnpm db:mudanza — copies the old database (vqabgnynidehfqueupki) into the v2 one
-// (docs/database/v2/), transformed to the new tables. Can be run as many times as needed: the ids
+// (InroDatabase/migraciones/), transformed to the new tables. Can be run as many times as needed: the ids
 // are derived from the natural keys, so a second run updates the same rows, and at the end it
 // deletes from v2 what the old base no longer has.
 //

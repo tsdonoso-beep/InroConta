@@ -229,7 +229,7 @@ del mes).
 
 Con la cuenta de la empresa (login único, abajo) o con Google, solo cuentas `inroprin.com` con una
 fila activa en la tabla
-**`usuario_inroconta`** de la base v2 (`docs/database/v2/013_usuario_inroconta.sql`). Se da o quita
+**`usuario_inroconta`** de la base v2 (`InroDatabase/migraciones/013_usuario_inroconta.sql`). Se da o quita
 acceso en Supabase → Table Editor → `usuario_inroconta` (o con SQL); apagar `activo` o borrar la
 fila cierra la puerta en un minuto. La sesión dura 30 días y se renueva sola una vez al día
 mientras se usa la app (`session-keep-alive.tsx`): solo se vuelve a entrar tras un mes sin abrirla.
@@ -245,7 +245,7 @@ En `.env.local` para la laptop, y en Vercel → Settings → Environment Variabl
 
 | Variable                                       | Para qué                                                                                        |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`       | La base v2 (docs/database/v2/), con la llave secreta: solo el servidor la usa                   |
+| `SUPABASE_URL_V2`, `SUPABASE_SECRET_KEY`       | La base v2 (InroDatabase/migraciones/), con la llave secreta: solo el servidor la usa           |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`     | El cliente OAuth del login (abajo)                                                              |
 | `INROPRIN_CLIENT_ID`, `INROPRIN_CLIENT_SECRET` | El login único (abajo). Sin ellas se entra solo con Google                                      |
 | `NEXTAUTH_SECRET`                              | Firma la sesión: `openssl rand -base64 32`                                                      |

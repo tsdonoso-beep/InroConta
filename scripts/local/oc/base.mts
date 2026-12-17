@@ -1,6 +1,6 @@
 // The v2 base for the OC robots (fuentes-compras.mts, carpetas-oc.mts): the service key, no
 // sign-in. Reads are plain table reads paged by 1000 (README «Reglas del diseño» 6); writes go
-// through the v2 functions of docs/database/v2/005_escrituras_oc.sql.
+// through the v2 functions of InroDatabase/migraciones/005_escrituras_oc.sql.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 

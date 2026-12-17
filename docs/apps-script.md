@@ -715,8 +715,8 @@ su pestaña:
 | PADRÓN RUC                                              | `PadronRuc.gs`                               |
 
 El robot crea la pestaña si no existe y escribe solo en la suya
-(`src/shared/lib/drive/servidor.ts`, `LIBRO_ID`). Mientras dura la mudanza publica
-también en los archivos de antes; `HOJAS_SUELTAS=0` lo apaga. La hoja
+(`src/shared/lib/drive/servidor.ts`, `LIBRO_ID`). Desde el 17/12/2026 ya no
+publica en los archivos de antes; `HOJAS_SUELTAS=1` los vuelve a escribir. La hoja
 privada de fuentes (`CopiarFuentes.gs`) sigue aparte, por seguridad.
 
 **Un solo proyecto de Apps Script, dentro de INROCONTA**

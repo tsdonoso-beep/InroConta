@@ -234,12 +234,12 @@ function hojaFija(nombre: string): string | null {
  * su archivo («COMPROBANTES SUNAT», «COMPROBANTES SUNAT - DETALLE», …), así
  * los Apps Script la encuentran igual. HOJA_LIBRO_ID cambia el libro; «no» lo apaga.
  *
- * Mientras dura la mudanza se sigue publicando también en los archivos de
- * antes (la vista y las hojas viejas siguen al día). HOJAS_SUELTAS=0 lo apaga.
+ * Desde el 17/12/2026 se publica solo en el libro. Los archivos de antes eran
+ * copias, en una carpeta ya borrada; HOJAS_SUELTAS=1 los vuelve a escribir.
  */
 import { LIBRO_ID } from './libro.ts';
 export { LIBRO_ID };
-const HOJAS_SUELTAS = process.env.HOJAS_SUELTAS?.trim() !== '0';
+const HOJAS_SUELTAS = process.env.HOJAS_SUELTAS?.trim() === '1';
 
 export async function publicarHoja(p: {
     filas: string[][];

@@ -1,7 +1,7 @@
 -- ════════════════════════════════════════════════════════════════
 -- database.full.v2.sql — GENERADO, no editar a mano (pnpm db:consolidar --v2)
--- 20 migraciones: 001_nucleo.sql → 020_version_de_meses.sql
--- huella: f7f9ac8af05e73c3
+-- 26 migraciones: 001_nucleo.sql → 026_avisos_de_caida.sql
+-- huella: 6c372fad54a4a51d
 --
 -- Aplicar sobre una base VACÍA (proyecto nuevo de Supabase): SQL Editor →
 -- pegar todo → Run. Para una base existente, aplicar solo las migraciones
@@ -4916,4 +4916,883 @@ grant execute on function version_de_meses(text) to service_role;
 
 -- Comprobación (un md5 por mes con comprobantes):
 -- select version_de_meses('<ruc de la empresa>');
+
+
+-- ┌──────────────────────────────────────────────────────────────
+-- │ 021_apps.sql
+-- └──────────────────────────────────────────────────────────────
+
+-- Copia de InroApps (repo Inroprin-Apps/InroApps): docs/database/migrations/0001_apps.sql.
+-- Ya aplicada en la base. La original manda: si cambia, se vuelve a copiar.
+
+-- ============================================================================
+-- 0001 — EL CATÁLOGO DE APPS ES `aplicacion`
+-- ============================================================================
+-- Base única (Supabase v2 de INROCONTA), esquema `public`. `aplicacion` (008)
+-- ya era la lista de apps de escritorio; pasa a ser la de TODAS, con la ficha
+-- del «Repositorio de aplicaciones» de Sistemas.
+--
+-- Lo que tiene varios valores va en su tabla, apuntando a la que ya existe:
+--   aplicacion_empresa      las empresas que la usan          → empresa
+--   aplicacion_area         áreas usuarias e impactadas       → area
+--   aplicacion_integracion  con qué sistema y cómo (SIDIGE…)
+--   aplicacion_vinculo      con qué otras apps se relaciona   → aplicacion
+--   aplicacion_administrador quién puede cambiarlas desde la página
+-- Los responsables son correos @inroprin.com (pasan de mano en mano y no todos
+-- están en `usuario`). La versión de una app de escritorio no se guarda aquí:
+-- sale de `aplicacion_version` (008).
+--
+-- Del Excel: «Resumen» e «Impacto» van juntos en `descripcion` (la «función»);
+-- «Tipología» es `tipo` + `sidige`.
+--
+-- Sin triggers, como el resto de la v2: se escribe con `guardar_aplicacion()`,
+-- que pone quién y cuándo y deja el historial en `cambio`. Se lee con
+-- `catalogo_de_apps()`, `historial_de_app()` y `opciones_de_edicion()`. Las
+-- tablas siguen cerradas para anon y authenticated (009).
+-- ============================================================================
+
+alter table aplicacion
+  add column numero            integer unique,                     -- el «Código» del repositorio (16)
+  add column ruta              text,                               -- la «Ruta» del repositorio (W11)
+  add column tipo              text check (tipo in ('app', 'herramienta', 'infra')),
+  add column sidige            boolean not null default false,
+  add column frente            text,                               -- «Abastecimiento y logística»
+  add column estado            text check (estado in ('pendiente', 'mockup', 'desarrollo', 'pruebas', 'optimizacion', 'terminada', 'en-pausa', 'descontinuada')),
+  add column despliegue        text check (despliegue in ('sin-desplegar', 'pruebas', 'produccion')),
+  add column estado_detalle    text,
+  add column puesta_en_marcha  date,
+  add column objetivo          text,                               -- objetivo y beneficio
+  add column alcance           text,                               -- una línea por punto
+  add column responsables      text[] not null default '{}',       -- correos @inroprin.com, el actual primero
+  add column acceso            text not null default 'ninguno' check (acceso in ('web', 'script', 'escritorio', 'ninguno')),
+  add column url               text check (url ~ '^https://'),
+  add column pasa_a            text references aplicacion(codigo), -- la app a la que se va a sumar
+  add column prioridad         text check (prioridad in ('alta', 'media', 'baja', 'no-aplica')),
+  add column impacto           smallint check (impacto between 1 and 5),
+  add column esfuerzo          smallint check (esfuerzo between 1 and 5),
+  add column horizonte         text,
+  add column acuerdo           text,
+  add column notas             text,
+  add column creado_por        text check (creado_por like '%@inroprin.com'),   -- `creado_en` ya estaba (008)
+  add column actualizado_en    timestamptz not null default now(),
+  add column actualizado_por   text check (actualizado_por like '%@inroprin.com'),
+  add constraint aplicacion_web_con_url check (acceso <> 'web' or url is not null);
+
+create index aplicacion_pasa_a_ix on aplicacion (pasa_a);
+
+create table aplicacion_empresa (
+  aplicacion  text not null references aplicacion(codigo) on delete cascade,
+  empresa     char(11) not null references empresa(ruc),
+  primary key (aplicacion, empresa)
+);
+create index aplicacion_empresa_empresa_ix on aplicacion_empresa (empresa);
+
+create table aplicacion_area (
+  aplicacion  text not null references aplicacion(codigo) on delete cascade,
+  area_id     uuid not null references area(id),
+  rol         text not null check (rol in ('usuaria', 'impactada')),   -- la opera · recibe sus resultados
+  primary key (aplicacion, area_id, rol)
+);
+create index aplicacion_area_area_ix on aplicacion_area (area_id);
+
+create table aplicacion_integracion (
+  aplicacion   text not null references aplicacion(codigo) on delete cascade,
+  sistema      text not null,                                     -- «SIDIGE (ERP)», «CONCAR», «SUNAT»
+  forma        text not null check (forma in ('consulta', 'registra', 'consulta-y-registra')),
+  intercambia  text,                                              -- qué lee y qué guarda
+  primary key (aplicacion, sistema)
+);
+
+create table aplicacion_vinculo (
+  aplicacion  text not null references aplicacion(codigo) on delete cascade,
+  vinculada   text not null references aplicacion(codigo) on delete cascade,
+  primary key (aplicacion, vinculada),
+  check (aplicacion <> vinculada)
+);
+create index aplicacion_vinculo_vinculada_ix on aplicacion_vinculo (vinculada);
+
+create table aplicacion_administrador (
+  correo     text primary key check (correo = lower(correo) and correo like '%@inroprin.com'),
+  nombre     text not null,
+  creado_en  timestamptz not null default now()
+);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['aplicacion_empresa', 'aplicacion_area', 'aplicacion_integracion', 'aplicacion_vinculo', 'aplicacion_administrador'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('revoke all on %I from anon, authenticated', t);
+    execute format('grant all on %I to service_role', t);
+  end loop;
+end $$;
+
+-- ¿La sesión es de un administrador? (para mostrar o no «Editar»)
+create function soy_administrador_de_apps() returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from aplicacion_administrador where correo = lower(coalesce(auth.jwt() ->> 'email', '')))
+$$;
+
+-- Lo relacionado de una app, como texto legible (para el historial).
+create function relacion_de_app(p_codigo text, p_campo text) returns text
+language sql stable set search_path = public, pg_temp as $$
+  select case p_campo
+    when 'empresas' then (select string_agg(e.abreviatura, ', ' order by e.abreviatura)
+                            from aplicacion_empresa ae join empresa e on e.ruc = ae.empresa where ae.aplicacion = p_codigo)
+    when 'areas_usuarias' then (select string_agg(a.nombre, ', ' order by a.nombre)
+                            from aplicacion_area aa join area a on a.id = aa.area_id where aa.aplicacion = p_codigo and aa.rol = 'usuaria')
+    when 'areas_impactadas' then (select string_agg(a.nombre, ', ' order by a.nombre)
+                            from aplicacion_area aa join area a on a.id = aa.area_id where aa.aplicacion = p_codigo and aa.rol = 'impactada')
+    when 'integraciones' then (select string_agg(i.sistema || ' (' || i.forma || ')', ', ' order by i.sistema)
+                            from aplicacion_integracion i where i.aplicacion = p_codigo)
+    when 'vinculos' then (select string_agg(o.nombre, ', ' order by o.nombre)
+                            from aplicacion_vinculo v join aplicacion o on o.codigo = v.vinculada where v.aplicacion = p_codigo)
+  end
+$$;
+
+-- Crear o cambiar una app. `p_app` trae solo lo que se escribe (lo que no
+-- viene se queda como está); `codigo` es obligatorio. Quién: el correo de la
+-- sesión si llama la página (solo un administrador), o `p_correo` desde el
+-- SQL Editor. Lo relacionado se manda entero y reemplaza lo que había:
+--   empresas          ["20512201611", …]             (RUC)
+--   areas_usuarias    ["<uuid de area>", …]
+--   areas_impactadas  ["<uuid de area>", …]
+--   integraciones     [{"sistema": "SIDIGE (ERP)", "forma": "consulta-y-registra", "intercambia": "…"}]
+--   vinculos          ["bancos-exterior", …]          (codigo de otra app)
+-- Ejemplo:
+--   select guardar_aplicacion('{"codigo": "inronueva", "nombre": "InroNueva",
+--     "empresas": ["20512201611"], "estado": "desarrollo"}', 'nombre@inroprin.com');
+--
+-- El historial va a `cambio` (001 de INROCONTA, el historial de toda la base):
+-- entidad 'aplicacion', clave = codigo, una fila por campo que cambió, con
+-- antes, después (lo relacionado, con nombres) y quién.
+create function guardar_aplicacion(p_app jsonb, p_correo text default null) returns text
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  de_la_app  boolean := auth.jwt() ->> 'email' is not null;
+  quien      text := lower(coalesce(auth.jwt() ->> 'email', p_correo));
+  fijos      text[] := array['codigo', 'creado_en', 'creado_por', 'actualizado_en', 'actualizado_por'];
+  campos     text[] := array['nombre', 'descripcion', 'repositorio', 'activa', 'numero', 'ruta', 'tipo', 'sidige', 'frente',
+                             'estado', 'despliegue', 'estado_detalle', 'puesta_en_marcha', 'objetivo', 'alcance', 'responsables',
+                             'acceso', 'url', 'pasa_a', 'prioridad', 'impacto', 'esfuerzo', 'horizonte', 'acuerdo', 'notas'];
+  relaciones text[] := array['empresas', 'areas_usuarias', 'areas_impactadas', 'integraciones', 'vinculos'];
+  nueva      boolean;
+  antes      jsonb;
+  a          aplicacion;
+  c          text;
+  previo     text;
+  n          integer := 0;
+begin
+  if quien is null or quien not like '%@inroprin.com' then
+    raise exception 'Falta quién: pasa tu correo @inroprin.com como segundo parámetro.';
+  end if;
+  if coalesce(p_app ->> 'codigo', '') = '' then
+    raise exception 'Falta el codigo de la app.';
+  end if;
+  if de_la_app and not soy_administrador_de_apps() then
+    raise exception 'Solo un administrador del catálogo puede cambiar apps.';
+  end if;
+  if p_app ? 'responsables' then
+    p_app := p_app || jsonb_build_object('responsables', (
+      select coalesce(jsonb_agg(distinct lower(btrim(r))), '[]') from jsonb_array_elements_text(p_app -> 'responsables') r where btrim(r) <> ''));
+    if exists (select 1 from jsonb_array_elements_text(p_app -> 'responsables') r where r not like '%@inroprin.com') then
+      raise exception 'Los responsables son correos @inroprin.com.';
+    end if;
+  end if;
+
+  select * into a from aplicacion where codigo = p_app ->> 'codigo';
+  nueva := not found;
+  if nueva and de_la_app then
+    raise exception 'Una app nueva se agrega desde el SQL Editor.';
+  end if;
+
+  -- Los campos de la fila.
+  if nueva then
+    a := jsonb_populate_record(null::aplicacion,
+           jsonb_build_object('activa', true, 'sidige', false, 'acceso', 'ninguno', 'responsables', '[]'::jsonb,
+                              'creado_en', now(), 'creado_por', quien)
+           || (p_app - fijos[2:] - relaciones));
+    a.actualizado_en := now();
+    a.actualizado_por := quien;
+    insert into aplicacion values (a.*);
+    insert into cambio (entidad, clave, tipo, hecho_por) values ('aplicacion', a.codigo, 'NUEVO', quien);
+  else
+    antes := to_jsonb(a);
+    a := jsonb_populate_record(a, p_app - fijos - relaciones);
+    foreach c in array campos loop
+      if antes -> c is distinct from to_jsonb(a) -> c then
+        insert into cambio (entidad, clave, tipo, campo, antes, despues, hecho_por)
+        values ('aplicacion', a.codigo, 'CAMBIO', c, antes ->> c, to_jsonb(a) ->> c, quien);
+        n := n + 1;
+      end if;
+    end loop;
+    if n > 0 then
+      update aplicacion set
+        nombre = a.nombre, descripcion = a.descripcion, repositorio = a.repositorio, activa = a.activa,
+        numero = a.numero, ruta = a.ruta, tipo = a.tipo, sidige = a.sidige, frente = a.frente, estado = a.estado,
+        despliegue = a.despliegue, estado_detalle = a.estado_detalle, puesta_en_marcha = a.puesta_en_marcha,
+        objetivo = a.objetivo, alcance = a.alcance, responsables = a.responsables, acceso = a.acceso, url = a.url,
+        pasa_a = a.pasa_a, prioridad = a.prioridad, impacto = a.impacto, esfuerzo = a.esfuerzo,
+        horizonte = a.horizonte, acuerdo = a.acuerdo, notas = a.notas
+      where codigo = a.codigo;
+    end if;
+  end if;
+
+  -- Lo relacionado: se reemplaza entero y se anota si cambió.
+  foreach c in array relaciones loop
+    continue when not p_app ? c;
+    previo := relacion_de_app(a.codigo, c);
+    if c = 'empresas' then
+      delete from aplicacion_empresa where aplicacion = a.codigo;
+      insert into aplicacion_empresa (aplicacion, empresa)
+      select distinct a.codigo, x from jsonb_array_elements_text(p_app -> c) x;
+    elsif c in ('areas_usuarias', 'areas_impactadas') then
+      delete from aplicacion_area where aplicacion = a.codigo and rol = case c when 'areas_usuarias' then 'usuaria' else 'impactada' end;
+      insert into aplicacion_area (aplicacion, area_id, rol)
+      select distinct a.codigo, x::uuid, case c when 'areas_usuarias' then 'usuaria' else 'impactada' end
+        from jsonb_array_elements_text(p_app -> c) x;
+    elsif c = 'integraciones' then
+      delete from aplicacion_integracion where aplicacion = a.codigo;
+      insert into aplicacion_integracion (aplicacion, sistema, forma, intercambia)
+      select a.codigo, btrim(x ->> 'sistema'), x ->> 'forma', nullif(btrim(x ->> 'intercambia'), '')
+        from jsonb_array_elements(p_app -> c) x where btrim(coalesce(x ->> 'sistema', '')) <> '';
+    elsif c = 'vinculos' then
+      delete from aplicacion_vinculo where aplicacion = a.codigo;
+      insert into aplicacion_vinculo (aplicacion, vinculada)
+      select distinct a.codigo, x from jsonb_array_elements_text(p_app -> c) x where x <> a.codigo;
+    end if;
+    if not nueva and previo is distinct from relacion_de_app(a.codigo, c) then
+      insert into cambio (entidad, clave, tipo, campo, antes, despues, hecho_por)
+      values ('aplicacion', a.codigo, 'CAMBIO', c, previo, relacion_de_app(a.codigo, c), quien);
+      n := n + 1;
+    end if;
+  end loop;
+
+  if not nueva and n > 0 then
+    update aplicacion set actualizado_en = now(), actualizado_por = quien where codigo = a.codigo;
+  end if;
+  return a.codigo;
+end $$;
+
+-- Lo que cambió de una app, lo más nuevo primero.
+create function historial_de_app(p_codigo text)
+returns table (ocurrido_en timestamptz, tipo text, campo text, antes text, despues text, hecho_por text)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select c.ocurrido_en, c.tipo, c.campo, c.antes, c.despues, c.hecho_por
+    from cambio c
+   where c.entidad = 'aplicacion' and c.clave = p_codigo
+     and lower(coalesce(auth.jwt() ->> 'email', '')) like '%@inroprin.com'
+   order by c.ocurrido_en desc, c.id desc
+   limit 100
+$$;
+
+-- Lo que se puede elegir al editar: empresas, áreas y las otras apps.
+create function opciones_de_edicion() returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select case when lower(coalesce(auth.jwt() ->> 'email', '')) like '%@inroprin.com' then jsonb_build_object(
+    'empresas', (select coalesce(jsonb_agg(jsonb_build_object('id', ruc, 'nombre', abreviatura) order by abreviatura), '[]') from empresa where activa),
+    'areas',    (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'nombre', nombre) order by nombre), '[]') from area),
+    'apps',     (select coalesce(jsonb_agg(jsonb_build_object('id', codigo, 'nombre', nombre) order by nombre), '[]') from aplicacion where activa))
+  end
+$$;
+
+-- Solo entran cuentas de Google Workspace @inroprin.com. Es el «Before User
+-- Created Hook» de Supabase Auth (una función, no un trigger): se activa en
+-- Authentication → Hooks → Before User Created → esta función.
+-- `custom_claims.hd` lo pone Supabase con el dominio que manda Google.
+create function antes_de_crear_usuario(event jsonb) returns jsonb
+language sql stable set search_path = public, pg_temp as $$
+  select case
+    when split_part(lower(coalesce(event -> 'user' ->> 'email', '')), '@', 2) = 'inroprin.com'
+     and coalesce(event -> 'user' -> 'user_metadata' -> 'custom_claims' ->> 'hd', '') = 'inroprin.com'
+    then '{}'::jsonb
+    else jsonb_build_object('error', jsonb_build_object('http_code', 403, 'message', 'Solo cuentas @inroprin.com'))
+  end
+$$;
+
+-- El catálogo para la página: una ficha (jsonb) por app activa. Sin sesión de
+-- la empresa, vacío. Nombres y correos de la empresa; nunca DNI ni datos de
+-- `usuario`. La versión actual es la última estable y no retirada de
+-- `aplicacion_version`; su `gdrive://<id>` sale como enlace de Drive. Las
+-- vinculaciones se ven desde las dos apps.
+create function catalogo_de_apps() returns setof jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select to_jsonb(a) - 'repositorio' || jsonb_build_object(
+    'empresas', (select coalesce(jsonb_agg(jsonb_build_object('id', e.ruc, 'nombre', e.abreviatura) order by e.abreviatura), '[]')
+                   from aplicacion_empresa ae join empresa e on e.ruc = ae.empresa where ae.aplicacion = a.codigo),
+    'areas_usuarias', (select coalesce(jsonb_agg(jsonb_build_object('id', ar.id, 'nombre', ar.nombre) order by ar.nombre), '[]')
+                   from aplicacion_area aa join area ar on ar.id = aa.area_id where aa.aplicacion = a.codigo and aa.rol = 'usuaria'),
+    'areas_impactadas', (select coalesce(jsonb_agg(jsonb_build_object('id', ar.id, 'nombre', ar.nombre) order by ar.nombre), '[]')
+                   from aplicacion_area aa join area ar on ar.id = aa.area_id where aa.aplicacion = a.codigo and aa.rol = 'impactada'),
+    'integraciones', (select coalesce(jsonb_agg(jsonb_build_object('sistema', i.sistema, 'forma', i.forma, 'intercambia', i.intercambia) order by i.sistema), '[]')
+                   from aplicacion_integracion i where i.aplicacion = a.codigo),
+    'vinculos', (select coalesce(jsonb_agg(jsonb_build_object('id', o.codigo, 'nombre', o.nombre, 'numero', o.numero) order by o.numero nulls last, o.nombre), '[]')
+                   from aplicacion o where o.activa and o.codigo in (
+                     select vinculada from aplicacion_vinculo where aplicacion = a.codigo
+                     union select aplicacion from aplicacion_vinculo where vinculada = a.codigo)),
+    'pasa_a_nombre', (select p.nombre from aplicacion p where p.codigo = a.pasa_a),
+    'version', v.version,
+    'version_url', case when v.url like 'gdrive://%' then 'https://drive.google.com/file/d/' || substr(v.url, 10) || '/view' else v.url end,
+    'version_en', v.publicada_en)
+    from aplicacion a
+    left join lateral (
+      select x.version, x.url, x.publicada_en from aplicacion_version x
+       where x.aplicacion = a.codigo and x.canal = 'estable' and not x.retirada
+       order by x.mayor desc, x.menor desc, x.parche desc, x.publicada_en desc
+       limit 1) v on true
+   where a.activa
+     and lower(coalesce(auth.jwt() ->> 'email', '')) like '%@inroprin.com'
+$$;
+
+revoke execute on function relacion_de_app(text, text) from public, anon, authenticated;
+revoke execute on function soy_administrador_de_apps() from public, anon;
+grant  execute on function soy_administrador_de_apps() to authenticated;
+revoke execute on function guardar_aplicacion(jsonb, text) from public, anon;
+grant  execute on function guardar_aplicacion(jsonb, text) to authenticated;
+revoke execute on function historial_de_app(text) from public, anon;
+grant  execute on function historial_de_app(text) to authenticated;
+revoke execute on function opciones_de_edicion() from public, anon;
+grant  execute on function opciones_de_edicion() to authenticated;
+revoke execute on function antes_de_crear_usuario(jsonb) from public, anon, authenticated;
+grant  execute on function antes_de_crear_usuario(jsonb) to supabase_auth_admin;
+revoke execute on function catalogo_de_apps() from public, anon;
+grant  execute on function catalogo_de_apps() to authenticated;
+
+
+-- ┌──────────────────────────────────────────────────────────────
+-- │ 022_vitales_de_apps.sql
+-- └──────────────────────────────────────────────────────────────
+
+-- Copia de InroApps (repo Inroprin-Apps/InroApps): docs/database/migrations/0002_vitales.sql.
+-- Ya aplicada en la base. La original manda: si cambia, se vuelve a copiar.
+
+-- ============================================================================
+-- 0002 — LOS VITALES: ¿RESPONDE CADA APP WEB?
+-- ============================================================================
+-- BORRADOR para revisar: no probado ni aplicado.
+--
+-- Cada 5 minutos la base misma (pg_cron + pg_net, que vienen con Supabase)
+-- pide el `url` de cada app web activa y anota qué respondió. Sin servidor
+-- aparte ni cron de Vercel.
+--
+-- Viva    = respondió con HTTP 200–499 (un 401 o un redirect al login también
+--           es una app que contesta).
+-- Caída   = 5xx, sin respuesta o pasado el límite de 10 s.
+--
+-- Lo que NO va aquí, porque ya existe: los robots (SIRE, CPE, CONCAR…) anotan
+-- cada ejecución en `corrida`. Su vital es su última corrida.
+--
+-- pg_net es asíncrono: `net.http_get` devuelve un id y la respuesta llega
+-- después a `net._http_response` (que pg_net borra a las 6 h). Por eso cada
+-- vuelta primero recoge lo de la anterior y luego lanza las nuevas.
+-- ============================================================================
+
+create extension if not exists pg_net;
+create extension if not exists pg_cron;
+
+create table aplicacion_vital (
+  id           bigint generated always as identity primary key,
+  aplicacion   text not null references aplicacion(codigo) on delete cascade,
+  revisado_en  timestamptz not null default now(),
+  pedido       bigint not null,               -- el id de net.http_get
+  http         integer,                       -- null hasta recogerla, o si no respondió
+  ms           integer,                       -- aprox.: incluye la espera en la cola de pg_net
+  error        text
+);
+create index aplicacion_vital_ix on aplicacion_vital (aplicacion, revisado_en desc);
+
+alter table aplicacion_vital enable row level security;
+revoke all on aplicacion_vital from anon, authenticated;
+grant all on aplicacion_vital to service_role;
+
+create function revisar_apps() returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  -- 1. Recoger las respuestas de la vuelta anterior.
+  update aplicacion_vital v
+     set http  = r.status_code,
+         ms    = (extract(epoch from r.created - v.revisado_en) * 1000)::integer,
+         error = coalesce(r.error_msg, case when r.timed_out then 'timeout' end)
+    from net._http_response r
+   where r.id = v.pedido and v.http is null and v.error is null;
+
+  -- 2. Lo que pg_net ya borró sin respuesta: se queda como caída.
+  update aplicacion_vital set error = 'sin respuesta'
+   where http is null and error is null and revisado_en < now() - interval '30 minutes';
+
+  -- 3. Guardar 30 días.
+  delete from aplicacion_vital where revisado_en < now() - interval '30 days';
+
+  -- 4. Lanzar las de esta vuelta.
+  insert into aplicacion_vital (aplicacion, pedido)
+  select codigo, net.http_get(url := url, timeout_milliseconds := 10000)
+    from aplicacion
+   where activa and acceso = 'web' and url is not null;
+end $$;
+
+revoke execute on function revisar_apps() from public, anon, authenticated;
+
+select cron.schedule('revisar-apps', '*/5 * * * *', 'select public.revisar_apps()');
+
+-- Para la página: cada revisión de las últimas `p_horas` (gráfico y estado).
+create function vitales_de_apps(p_horas integer default 24)
+returns table (aplicacion text, revisado_en timestamptz, http integer, ms integer, error text)
+language sql stable security definer set search_path = public, pg_temp as $$
+  select v.aplicacion, v.revisado_en, v.http, v.ms, v.error
+    from aplicacion_vital v
+   where v.revisado_en > now() - make_interval(hours => least(greatest(p_horas, 1), 24 * 30))
+     and (v.http is not null or v.error is not null)
+     and lower(coalesce(auth.jwt() ->> 'email', '')) like '%@inroprin.com'
+   order by v.aplicacion, v.revisado_en
+$$;
+
+revoke execute on function vitales_de_apps(integer) from public, anon;
+grant  execute on function vitales_de_apps(integer) to authenticated;
+
+
+-- ┌──────────────────────────────────────────────────────────────
+-- │ 023_caidas_de_apps.sql
+-- └──────────────────────────────────────────────────────────────
+
+-- Copia de InroApps (repo Inroprin-Apps/InroApps): docs/database/migrations/0003_caidas.sql.
+-- Ya aplicada en la base. La original manda: si cambia, se vuelve a copiar.
+
+-- ============================================================================
+-- 0003 · Caídas y Apps Script en los vitales
+--
+-- 1. revisar_apps() (0002) revisa también las apps de Apps Script: su URL de
+--    /exec no cambia al publicar una versión nueva. Las de la red de la
+--    oficina (192.168.x.x, el PHP de Roberto en srvlx) no: Supabase no llega
+--    a ellas y saldrían siempre caídas.
+-- 2. caidas_de_apps(): las caídas de los últimos días, sacadas de
+--    aplicacion_vital (dos o más revisiones seguidas sin respuesta). No se
+--    guardan aparte.
+-- ============================================================================
+
+create or replace function revisar_apps() returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  -- 1. Recoger las respuestas de la vuelta anterior.
+  update aplicacion_vital v
+     set http  = r.status_code,
+         ms    = (extract(epoch from r.created - v.revisado_en) * 1000)::integer,
+         error = coalesce(r.error_msg, case when r.timed_out then 'timeout' end)
+    from net._http_response r
+   where r.id = v.pedido and v.http is null and v.error is null;
+
+  -- 2. Lo que pg_net ya borró sin respuesta: se queda como caída.
+  update aplicacion_vital set error = 'sin respuesta'
+   where http is null and error is null and revisado_en < now() - interval '30 minutes';
+
+  -- 3. Guardar 30 días.
+  delete from aplicacion_vital where revisado_en < now() - interval '30 days';
+
+  -- 4. Lanzar las de esta vuelta.
+  insert into aplicacion_vital (aplicacion, pedido)
+  select codigo, net.http_get(url := url, timeout_milliseconds := 10000)
+    from aplicacion
+   where activa and acceso in ('web', 'script') and url is not null
+     and url !~ '^https?://(192\.168\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.)';
+end $$;
+
+-- Las caídas de los últimos `p_dias`: desde cuándo, hasta cuándo (null = sigue
+-- caída) y cuántas revisiones falló.
+create function caidas_de_apps(p_dias integer default 7)
+returns table (aplicacion text, desde timestamptz, hasta timestamptz, revisiones integer)
+language sql stable security definer set search_path = public, pg_temp as $$
+  with v as (
+    select v.aplicacion, v.revisado_en, coalesce(v.http between 200 and 499, false) as ok
+      from aplicacion_vital v
+     where v.revisado_en > now() - make_interval(days => least(greatest(p_dias, 1), 30))
+       and (v.http is not null or v.error is not null)
+       and lower(coalesce(auth.jwt() ->> 'email', '')) like '%@inroprin.com'
+  ), tramo as (
+    select v.*, count(*) filter (where ok) over (partition by v.aplicacion order by v.revisado_en) as n from v
+  ), caida as (
+    select t.aplicacion, min(t.revisado_en) as desde, count(*)::integer as revisiones
+      from tramo t where not t.ok group by t.aplicacion, t.n
+  )
+  select c.aplicacion, c.desde,
+         (select min(v.revisado_en) from v where v.aplicacion = c.aplicacion and v.ok and v.revisado_en > c.desde),
+         c.revisiones
+    from caida c
+   where c.revisiones >= 2
+   order by c.desde desc
+$$;
+
+revoke execute on function caidas_de_apps(integer) from public, anon;
+grant  execute on function caidas_de_apps(integer) to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ┌──────────────────────────────────────────────────────────────
+-- │ 024_documento_y_red_de_apps.sql
+-- └──────────────────────────────────────────────────────────────
+
+-- Copia de InroApps (repo Inroprin-Apps/InroApps): docs/database/migrations/0004_documento_y_red.sql.
+-- Ya aplicada en la base. La original manda: si cambia, se vuelve a copiar.
+
+-- ============================================================================
+-- 0004 · El enlace al resumen de cada app y las apps de la red de la oficina
+--
+-- `documento`: el resumen de la app («Objetivo y funcionalidades» o la ficha
+-- del repositorio), un documento de Drive. Es la columna «Resumen» del Excel.
+-- catalogo_de_apps() ya lo devuelve (to_jsonb de la fila). guardar_aplicacion()
+-- es la de la 0001 con `documento` en sus campos, para que quede en el
+-- historial; nada más cambia.
+--
+-- `url` acepta también http://192.168.x.x: el PHP de Roberto (appsdg) vive en
+-- srvlx, 192.168.2.219:6942, y solo se abre desde la oficina. La 0003 ya no
+-- las revisa (Supabase no llega a la red de la oficina).
+-- ============================================================================
+
+alter table aplicacion add column documento text check (documento ~ '^https://');
+
+alter table aplicacion drop constraint aplicacion_url_check;
+alter table aplicacion add constraint aplicacion_url_check check (url ~ '^(https://|http://192\.168\.)');
+
+create or replace function guardar_aplicacion(p_app jsonb, p_correo text default null) returns text
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  de_la_app  boolean := auth.jwt() ->> 'email' is not null;
+  quien      text := lower(coalesce(auth.jwt() ->> 'email', p_correo));
+  fijos      text[] := array['codigo', 'creado_en', 'creado_por', 'actualizado_en', 'actualizado_por'];
+  campos     text[] := array['nombre', 'descripcion', 'repositorio', 'activa', 'numero', 'ruta', 'tipo', 'sidige', 'frente',
+                             'estado', 'despliegue', 'estado_detalle', 'puesta_en_marcha', 'objetivo', 'alcance', 'responsables',
+                             'acceso', 'url', 'pasa_a', 'prioridad', 'impacto', 'esfuerzo', 'horizonte', 'acuerdo', 'notas', 'documento'];
+  relaciones text[] := array['empresas', 'areas_usuarias', 'areas_impactadas', 'integraciones', 'vinculos'];
+  nueva      boolean;
+  antes      jsonb;
+  a          aplicacion;
+  c          text;
+  previo     text;
+  n          integer := 0;
+begin
+  if quien is null or quien not like '%@inroprin.com' then
+    raise exception 'Falta quién: pasa tu correo @inroprin.com como segundo parámetro.';
+  end if;
+  if coalesce(p_app ->> 'codigo', '') = '' then
+    raise exception 'Falta el codigo de la app.';
+  end if;
+  if de_la_app and not soy_administrador_de_apps() then
+    raise exception 'Solo un administrador del catálogo puede cambiar apps.';
+  end if;
+  if p_app ? 'responsables' then
+    p_app := p_app || jsonb_build_object('responsables', (
+      select coalesce(jsonb_agg(distinct lower(btrim(r))), '[]') from jsonb_array_elements_text(p_app -> 'responsables') r where btrim(r) <> ''));
+    if exists (select 1 from jsonb_array_elements_text(p_app -> 'responsables') r where r not like '%@inroprin.com') then
+      raise exception 'Los responsables son correos @inroprin.com.';
+    end if;
+  end if;
+
+  select * into a from aplicacion where codigo = p_app ->> 'codigo';
+  nueva := not found;
+  if nueva and de_la_app then
+    raise exception 'Una app nueva se agrega desde el SQL Editor.';
+  end if;
+
+  -- Los campos de la fila.
+  if nueva then
+    a := jsonb_populate_record(null::aplicacion,
+           jsonb_build_object('activa', true, 'sidige', false, 'acceso', 'ninguno', 'responsables', '[]'::jsonb,
+                              'creado_en', now(), 'creado_por', quien)
+           || (p_app - fijos[2:] - relaciones));
+    a.actualizado_en := now();
+    a.actualizado_por := quien;
+    insert into aplicacion values (a.*);
+    insert into cambio (entidad, clave, tipo, hecho_por) values ('aplicacion', a.codigo, 'NUEVO', quien);
+  else
+    antes := to_jsonb(a);
+    a := jsonb_populate_record(a, p_app - fijos - relaciones);
+    foreach c in array campos loop
+      if antes -> c is distinct from to_jsonb(a) -> c then
+        insert into cambio (entidad, clave, tipo, campo, antes, despues, hecho_por)
+        values ('aplicacion', a.codigo, 'CAMBIO', c, antes ->> c, to_jsonb(a) ->> c, quien);
+        n := n + 1;
+      end if;
+    end loop;
+    if n > 0 then
+      update aplicacion set
+        nombre = a.nombre, descripcion = a.descripcion, repositorio = a.repositorio, activa = a.activa,
+        numero = a.numero, ruta = a.ruta, tipo = a.tipo, sidige = a.sidige, frente = a.frente, estado = a.estado,
+        despliegue = a.despliegue, estado_detalle = a.estado_detalle, puesta_en_marcha = a.puesta_en_marcha,
+        objetivo = a.objetivo, alcance = a.alcance, responsables = a.responsables, acceso = a.acceso, url = a.url,
+        pasa_a = a.pasa_a, prioridad = a.prioridad, impacto = a.impacto, esfuerzo = a.esfuerzo,
+        horizonte = a.horizonte, acuerdo = a.acuerdo, notas = a.notas, documento = a.documento
+      where codigo = a.codigo;
+    end if;
+  end if;
+
+  -- Lo relacionado: se reemplaza entero y se anota si cambió.
+  foreach c in array relaciones loop
+    continue when not p_app ? c;
+    previo := relacion_de_app(a.codigo, c);
+    if c = 'empresas' then
+      delete from aplicacion_empresa where aplicacion = a.codigo;
+      insert into aplicacion_empresa (aplicacion, empresa)
+      select distinct a.codigo, x from jsonb_array_elements_text(p_app -> c) x;
+    elsif c in ('areas_usuarias', 'areas_impactadas') then
+      delete from aplicacion_area where aplicacion = a.codigo and rol = case c when 'areas_usuarias' then 'usuaria' else 'impactada' end;
+      insert into aplicacion_area (aplicacion, area_id, rol)
+      select distinct a.codigo, x::uuid, case c when 'areas_usuarias' then 'usuaria' else 'impactada' end
+        from jsonb_array_elements_text(p_app -> c) x;
+    elsif c = 'integraciones' then
+      delete from aplicacion_integracion where aplicacion = a.codigo;
+      insert into aplicacion_integracion (aplicacion, sistema, forma, intercambia)
+      select a.codigo, btrim(x ->> 'sistema'), x ->> 'forma', nullif(btrim(x ->> 'intercambia'), '')
+        from jsonb_array_elements(p_app -> c) x where btrim(coalesce(x ->> 'sistema', '')) <> '';
+    elsif c = 'vinculos' then
+      delete from aplicacion_vinculo where aplicacion = a.codigo;
+      insert into aplicacion_vinculo (aplicacion, vinculada)
+      select distinct a.codigo, x from jsonb_array_elements_text(p_app -> c) x where x <> a.codigo;
+    end if;
+    if not nueva and previo is distinct from relacion_de_app(a.codigo, c) then
+      insert into cambio (entidad, clave, tipo, campo, antes, despues, hecho_por)
+      values ('aplicacion', a.codigo, 'CAMBIO', c, previo, relacion_de_app(a.codigo, c), quien);
+      n := n + 1;
+    end if;
+  end loop;
+
+  if not nueva and n > 0 then
+    update aplicacion set actualizado_en = now(), actualizado_por = quien where codigo = a.codigo;
+  end if;
+  return a.codigo;
+end $$;
+
+notify pgrst, 'reload schema';
+
+
+-- ┌──────────────────────────────────────────────────────────────
+-- │ 025_accesos_a_apps.sql
+-- └──────────────────────────────────────────────────────────────
+
+-- Copia de InroApps (repo Inroprin-Apps/InroApps): docs/database/migrations/0005_accesos.sql.
+-- Ya aplicada en la base. La original manda: si cambia, se vuelve a copiar.
+
+-- ============================================================================
+-- 0005 · Quién entra a cada app
+--
+-- Cada app tiene un área dueña (un área o una subárea). Quién entra lo deciden
+-- el líder de esa área, el del área de la que cuelga y los administradores.
+-- El acceso se da a un área entera (con sus subáreas) o a un correo.
+--
+-- Una app sin área dueña sigue abierta a todos, como hasta hoy.
+--
+-- Lo que ya existía y se usa tal cual: `area`, `area.responsable_id` (el
+-- líder), `usuario.area_id` y `usuario.email`. Lo nuevo: una subárea es un área
+-- con `area_padre_id`.
+-- ============================================================================
+
+alter table area add column area_padre_id uuid references area(id) check (area_padre_id <> id);
+create index area_padre_ix on area (area_padre_id);
+
+alter table aplicacion add column area_duena uuid references area(id);
+create index aplicacion_area_duena_ix on aplicacion (area_duena);
+
+create table aplicacion_acceso (
+  aplicacion  text not null references aplicacion(codigo) on delete cascade,
+  area_id     uuid references area(id),
+  correo      text check (correo = lower(correo) and correo like '%@inroprin.com'),
+  check (num_nonnulls(area_id, correo) = 1),
+  unique nulls not distinct (aplicacion, area_id, correo)
+);
+create index aplicacion_acceso_area_ix on aplicacion_acceso (area_id);
+
+alter table aplicacion_acceso enable row level security;
+revoke all on aplicacion_acceso from anon, authenticated;
+grant all on aplicacion_acceso to service_role;
+
+-- ¿La sesión decide quién entra a esta app?
+create function doy_acceso(p_app text) returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select soy_administrador_de_apps() or exists (
+    select 1 from aplicacion a
+      join area d    on d.id = a.area_duena
+      join area l    on l.id in (d.id, d.area_padre_id)
+      join usuario u on u.id = l.responsable_id and u.activo
+     where a.codigo = p_app and lower(u.email) = lower(auth.jwt() ->> 'email'))
+$$;
+
+-- A qué apps entra la sesión y de cuáles decide quién entra.
+create function mis_accesos() returns table (aplicacion text, entra boolean, gestiona boolean)
+language sql stable security definer set search_path = public, pg_temp as $$
+  with yo as (
+    select lower(auth.jwt() ->> 'email') as correo
+  ), mis_areas as (
+    select ar.id, ar.area_padre_id from yo
+      join usuario u on lower(u.email) = yo.correo and u.activo
+      join area ar   on ar.id = u.area_id or ar.responsable_id = u.id
+  )
+  select a.codigo,
+         a.area_duena is null or g.gestiona or yo.correo = any (a.responsables) or exists (
+           select 1 from aplicacion_acceso x
+            where x.aplicacion = a.codigo
+              and (x.correo = yo.correo
+                   or x.area_id in (select id from mis_areas union select area_padre_id from mis_areas))),
+         g.gestiona
+    from yo, aplicacion a, lateral (select doy_acceso(a.codigo) as gestiona) g
+   where a.activa and yo.correo like '%@inroprin.com'
+$$;
+
+-- Para la pantalla Accesos: las apps de las que decide la sesión y las áreas.
+-- La lista de personas (para elegir líderes), solo a un administrador.
+create function accesos_de_apps() returns jsonb
+language sql stable security definer set search_path = public, pg_temp as $$
+  select case when lower(auth.jwt() ->> 'email') like '%@inroprin.com' then jsonb_build_object(
+    'apps', (select coalesce(jsonb_agg(jsonb_build_object(
+               'codigo', a.codigo, 'nombre', a.nombre, 'area', a.area_duena,
+               'areas',   (select coalesce(jsonb_agg(x.area_id), '[]') from aplicacion_acceso x where x.aplicacion = a.codigo and x.area_id is not null),
+               'correos', (select coalesce(jsonb_agg(x.correo order by x.correo), '[]') from aplicacion_acceso x where x.aplicacion = a.codigo and x.correo is not null)
+             ) order by a.nombre), '[]') from aplicacion a where a.activa and doy_acceso(a.codigo)),
+    'areas', (select coalesce(jsonb_agg(jsonb_build_object(
+               'id', ar.id, 'nombre', ar.nombre, 'padre', ar.area_padre_id, 'lider', ar.responsable_id, 'lider_nombre', u.nombre
+             ) order by ar.nombre), '[]') from area ar left join usuario u on u.id = ar.responsable_id),
+    'personas', case when soy_administrador_de_apps() then
+                (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'nombre', nombre, 'correo', email) order by nombre), '[]') from usuario where activo)
+                else '[]' end)
+  end
+$$;
+
+-- Guarda quién entra a una app (las dos listas enteras). El área dueña solo la
+-- cambia un administrador; al ponerla por primera vez, esa área entra.
+create function guardar_accesos(p_app text, p_area uuid, p_areas uuid[], p_correos text[]) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  quien  text := lower(auth.jwt() ->> 'email');
+  duena  uuid;
+  antes  text;
+  ahora  text;
+begin
+  if not doy_acceso(p_app) then
+    raise exception 'Solo el líder del área dueña o un administrador decide quién entra.';
+  end if;
+  select area_duena into duena from aplicacion where codigo = p_app for update;
+  if not found then
+    raise exception 'No existe la app %.', p_app;
+  end if;
+
+  if p_area is distinct from duena then
+    if not soy_administrador_de_apps() then
+      raise exception 'Solo un administrador cambia el área dueña.';
+    end if;
+    update aplicacion set area_duena = p_area where codigo = p_app;
+    insert into cambio (entidad, clave, tipo, campo, antes, despues, hecho_por)
+    values ('aplicacion', p_app, 'CAMBIO', 'area_duena', (select nombre from area where id = duena), (select nombre from area where id = p_area), quien);
+    if duena is null then
+      p_areas := p_areas || p_area;
+    end if;
+  end if;
+
+  select string_agg(coalesce(ar.nombre, x.correo), ', ' order by ar.nombre, x.correo) into antes
+    from aplicacion_acceso x left join area ar on ar.id = x.area_id where x.aplicacion = p_app;
+  delete from aplicacion_acceso where aplicacion = p_app;
+  insert into aplicacion_acceso (aplicacion, area_id) select distinct p_app, x from unnest(p_areas) x where x is not null;
+  insert into aplicacion_acceso (aplicacion, correo) select distinct p_app, lower(btrim(x)) from unnest(p_correos) x where btrim(x) <> '';
+  select string_agg(coalesce(ar.nombre, x.correo), ', ' order by ar.nombre, x.correo) into ahora
+    from aplicacion_acceso x left join area ar on ar.id = x.area_id where x.aplicacion = p_app;
+  if antes is distinct from ahora then
+    insert into cambio (entidad, clave, tipo, campo, antes, despues, hecho_por)
+    values ('aplicacion', p_app, 'CAMBIO', 'accesos', antes, ahora, quien);
+  end if;
+end $$;
+
+-- El líder de un área o subárea (null = sin líder).
+create function poner_lider(p_area uuid, p_usuario uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  previo uuid;
+begin
+  if not soy_administrador_de_apps() then
+    raise exception 'Solo un administrador cambia los líderes.';
+  end if;
+  select responsable_id into previo from area where id = p_area for update;
+  if not found then
+    raise exception 'No existe esa área.';
+  end if;
+  if previo is distinct from p_usuario then
+    update area set responsable_id = p_usuario where id = p_area;
+    insert into cambio (entidad, clave, tipo, campo, antes, despues, hecho_por)
+    values ('area', p_area::text, 'CAMBIO', 'responsable_id', (select nombre from usuario where id = previo),
+            (select nombre from usuario where id = p_usuario), lower(auth.jwt() ->> 'email'));
+  end if;
+end $$;
+
+revoke execute on function doy_acceso(text), mis_accesos(), accesos_de_apps(),
+  guardar_accesos(text, uuid, uuid[], text[]), poner_lider(uuid, uuid) from public, anon;
+grant execute on function doy_acceso(text), mis_accesos(), accesos_de_apps(),
+  guardar_accesos(text, uuid, uuid[], text[]), poner_lider(uuid, uuid) to authenticated;
+
+notify pgrst, 'reload schema';
+
+
+-- ┌──────────────────────────────────────────────────────────────
+-- │ 026_avisos_de_caida.sql
+-- └──────────────────────────────────────────────────────────────
+
+-- Copia de InroApps (repo Inroprin-Apps/InroApps): docs/database/migrations/0006_avisos_de_caida.sql.
+-- Ya aplicada en la base. La original manda: si cambia, se vuelve a copiar.
+
+-- ============================================================================
+-- 0006 · Aviso por correo cuando una app se cae y cuando vuelve
+--
+-- Cada 5 minutos, después de revisar_apps(): si una app lleva dos revisiones
+-- seguidas sin responder, un correo a sus responsables (sin responsables, a los
+-- administradores). Cuando vuelve a responder, otro. Uno por caída, no uno cada
+-- 5 minutos: `avisado_en` marca la revisión por la que se avisó.
+--
+-- El correo lo manda un Apps Script (docs/avisos-de-caida/Codigo.gs). Su URL y
+-- su clave van en el Vault de Supabase, no aquí; mientras no estén, no avisa:
+--   select vault.create_secret('https://script.google.com/macros/s/…/exec', 'avisos_url');
+--   select vault.create_secret('<la misma CLAVE del script>', 'avisos_clave');
+-- ============================================================================
+
+alter table aplicacion_vital add column avisado_en timestamptz;
+
+create function avisar_caidas() returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  direccion text := (select decrypted_secret from vault.decrypted_secrets where name = 'avisos_url');
+  clave     text := (select decrypted_secret from vault.decrypted_secrets where name = 'avisos_clave');
+  r         record;
+begin
+  if direccion is null or clave is null then
+    return;
+  end if;
+  for r in
+    with v as (
+      select id, aplicacion, revisado_en, avisado_en, coalesce(http between 200 and 499, false) as ok,
+             row_number() over (partition by aplicacion order by revisado_en desc, id desc) as n
+        from aplicacion_vital where http is not null or error is not null
+    ), app as (
+      select a.codigo, a.nombre, a.url, u.id as revision, u.ok,
+             -- Lo último que se avisó: true = está caída.
+             coalesce((select not x.ok from v x where x.aplicacion = a.codigo and x.avisado_en is not null order by x.n limit 1), false) as avisada,
+             coalesce((select not p.ok from v p where p.aplicacion = a.codigo and p.n = 2), false) as fallo_antes,
+             -- Solo para una caída: la primera falla después de la última vez que respondió.
+             (select min(x.revisado_en) from v x where x.aplicacion = a.codigo
+                 and x.n < coalesce((select min(y.n) from v y where y.aplicacion = a.codigo and y.ok), 2147483647)) as desde,
+             coalesce(nullif(array_to_string(a.responsables, ','), ''), (select string_agg(correo, ',' order by correo) from aplicacion_administrador)) as para
+        from aplicacion a join v u on u.aplicacion = a.codigo and u.n = 1
+       where a.activa
+    )
+    select para, ok, array_agg(revision) as revisiones, string_agg(nombre, ', ' order by nombre) as nombres,
+           string_agg(nombre || case when ok then ' ya responde.' else ' no responde desde las ' || to_char(desde at time zone 'America/Lima', 'HH24:MI') || '.' end
+                      || coalesce(E'\n' || url, ''), E'\n\n' order by nombre) as texto
+      from app
+     where (not ok and fallo_antes and not avisada) or (ok and avisada)
+     group by para, ok
+  loop
+    perform net.http_post(url := direccion, body := jsonb_build_object(
+      'clave', clave, 'para', r.para,
+      'asunto', case when r.ok then 'Ya responde: ' else 'No responde: ' end || r.nombres,
+      'texto', r.texto || E'\n\nEstado de todas las apps: https://apps.inroprin.com'));
+    update aplicacion_vital set avisado_en = now() where id = any (r.revisiones);
+  end loop;
+end $$;
+
+revoke execute on function avisar_caidas() from public, anon, authenticated;
+
+-- Aparte de revisar-apps: si un aviso falla, las revisiones siguen.
+select cron.schedule('avisar-caidas', '1-59/5 * * * *', 'select public.avisar_caidas()');
 

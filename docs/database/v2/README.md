@@ -26,6 +26,12 @@ diseña: la migración de datos y el arreglo de los workflows van después.
 | `018_concar_asiento.sql`                  | El total y el IGV del ASIENTO de cada línea de CONCAR (`total_asiento`, `igv_asiento`, `diferencia_igv`): el Registro de Compras deja en 0 lo exonerado y pierde céntimos al recalcular la base; el asiento tiene el total real. `diferencia` pasa a compararse contra el asiento                              |
 | `019_version_de_tablas.sql`               | `version_de_tablas`: cuántas filas se han escrito en cada tabla (`pg_stat_user_tables`), para que la app web solo relea lo que sale de una tabla que cambió (el egress del plan gratis, 10/11/2026). Solo lee                                                                                                  |
 | `020_version_de_meses.sql`                | `version_de_meses`: la huella (md5) de cada mes del libro, para que la app pida solo el mes que cambió (docs/ESTRATEGIA-DE-CARGA.md, 02/12/2026). Aplicarla ANTES de publicar la versión que la usa. Solo lee                                                                                                  |
+| `021_apps.sql`                            | InroApps 0001: el catálogo de todas las apps del grupo (`aplicacion` + empresas, áreas, integraciones y vínculos), administradores y `guardar_aplicacion`; login solo @inroprin.com (`antes_de_crear_usuario`)                                                                                                 |
+| `022_vitales_de_apps.sql`                 | InroApps 0002: si cada app web responde (`aplicacion_vital`, `revisar_apps` cada 5 min con pg_cron y pg_net)                                                                                                                                                                                                   |
+| `023_caidas_de_apps.sql`                  | InroApps 0003: `revisar_apps` también revisa Apps Script y `caidas_de_apps`                                                                                                                                                                                                                                    |
+| `024_documento_y_red_de_apps.sql`         | InroApps 0004: documento de cada app y apps de la red de la oficina                                                                                                                                                                                                                                            |
+| `025_accesos_a_apps.sql`                  | InroApps 0005: áreas y subáreas (`area.area_padre_id`), área dueña de cada app y quién entra (`aplicacion_acceso`); el líder decide                                                                                                                                                                            |
+| `026_avisos_de_caida.sql`                 | InroApps 0006: aviso por correo cuando una app se cae y cuando vuelve (`avisar_caidas`, por Apps Script; apagado sin los secretos del Vault)                                                                                                                                                                   |
 
 Todo junto, listo para pegar: **`docs/database/database.full.v2.sql`**
 (GENERADO con `pnpm db:consolidar --v2`; `pnpm check` avisa si quedó viejo).
@@ -37,7 +43,7 @@ Todo junto, listo para pegar: **`docs/database/database.full.v2.sql`**
    errores en una base vacía.
 3. Comprobar (SQL Editor):
    ```sql
-   select count(*) from pg_tables where schemaname = 'public';   -- 44
+   select count(*) from pg_tables where schemaname = 'public';   -- 57 (44 de INROCONTA + 13 de InroApps)
    select * from empresa;                                         -- INROPRIN
    ```
 4. Settings → API: copiar la URL y la llave **service_role** (secreta: va en
